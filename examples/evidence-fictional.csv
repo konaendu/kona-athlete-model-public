@@ -1,0 +1,10 @@
+activity_id,day,available_on,duration_s,watts,evidence,meter,setup,protocol,conditions
+demo-a,2026-01-02,2026-01-02,1200,250,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-a,2026-01-02,2026-01-03,1200,250,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-b,2026-01-12,2026-01-12,1200,253,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-c,2026-01-21,2026-01-21,1200,256,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-d,2026-01-24,2026-01-24,1200,267,ordinary,meter-a,bike-a,tt-20,indoor-a
+demo-e,2026-02-01,2026-02-01,1200,271,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-late,2026-02-03,2026-02-08,1200,320,benchmark,meter-a,bike-a,tt-20,indoor-a
+demo-other,2026-02-04,2026-02-04,1200,315,benchmark,meter-b,bike-a,tt-20,indoor-a
+demo-target,2026-02-08,2026-02-09,1200,275,benchmark,meter-a,bike-a,tt-20,indoor-a
