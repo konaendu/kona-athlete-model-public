@@ -4,6 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 import json
 import math
+from statistics import mean
+
+# Experimental guardrail, not a physiological limit.
+ORDINARY_REVIEW_FRACTION = 0.15
+ORDINARY_DAILY_WEIGHT = 0.15
 
 @dataclass(frozen=True)
 class Effort:
@@ -40,45 +45,69 @@ def read_case(raw):
         raise ValueError("Choose one benchmark per day before fitting.")
     return sorted(efforts, key=lambda e: (e.day, e.source))
 
+def _fit(anchors, ordinary, as_of):
+    """Ridge-regularized line, with one-sided ordinary-effort residuals."""
+    unit = anchors[-1].value
+    x = [(e.day - as_of).days / 42 for e in anchors]
+    y = [e.value / unit for e in anchors]
+    x_bar, y_bar = mean(x), mean(y)
+    slope = sum((a - x_bar) * (b - y_bar) for a, b in zip(x, y)) / (
+        0.4 + sum((a - x_bar) ** 2 for a in x))
+    intercept = y_bar - slope * x_bar
+    if not ordinary:
+        return intercept, slope
+    points = list(zip(x, y, [1.0] * len(x), [False] * len(x)))
+    points.extend(((e.day - as_of).days / 42, e.value / unit,
+                   ORDINARY_DAILY_WEIGHT, True) for e in ordinary)
+    # Fixed step depends on anchors and the maximum 42 ordinary days, not on
+    # counts of easy workouts. Nonbinding observations have zero gradient.
+    step = 0.24 / (1 + 42 * ORDINARY_DAILY_WEIGHT / len(anchors))
+    for _ in range(1800):
+        gi, gs = 0.0, 0.4 * slope
+        for xx, yy, weight, one_sided in points:
+            residual = intercept + slope * xx - yy
+            if one_sided and residual >= 0:
+                continue
+            gi += weight * residual
+            gs += weight * xx * residual
+        intercept -= step * gi / len(anchors)
+        slope -= step * gs / len(anchors)
+    return intercept, slope
+
 def predict(efforts, as_of, include_ordinary=True):
     """Predict at the start of as_of; same-day observations are not available."""
-    eligible = [e for e in efforts if e.available_on < as_of and 0 < (as_of - e.day).days <= 42]
+    eligible = sorted((e for e in efforts if e.available_on < as_of and
+                       0 < (as_of - e.day).days <= 42),
+                      key=lambda e: (e.day, e.source))
     anchors = [e for e in eligible if e.kind == "benchmark"]
     ordinary = [e for e in eligible if e.kind == "ordinary"]
-    floor = max((e for e in ordinary if (as_of - e.day).days <= 14),
-                key=lambda e: e.value, default=None)
+    raw_best = max((e for e in ordinary if (as_of - e.day).days <= 14),
+                   key=lambda e: e.value, default=None)
+    evidence = {"recent_observed_best": raw_best.value if raw_best else None,
+                "observed_best_source": raw_best.source if raw_best else None,
+                "observed_best_is_unverified": raw_best is not None}
     if len(anchors) < 3:
         return {"forecast": None, "reason": "Fewer than three recent comparable benchmarks",
-                "recent_observed_best": floor.value if floor else None,
-                "observed_best_source": floor.source if floor else None}
-    # A shrinkage trend over 42 days. The fit is anchored by verified tests.
-    # An ordinary effort only applies a one-sided penalty if estimated capacity
-    # on its own date falls below observed performance. It cannot pull a fit down.
-    baseline = anchors[-1].value
-    points = []
-    by_day = {}
-    for e in ordinary:
-        by_day[e.day] = max(by_day.get(e.day, 0), e.value)
-    for e in anchors:
-        points.append(((e.day - as_of).days / 42, e.value / baseline, 1.0, False))
-    if include_ordinary and by_day:
-        weight = min(0.2, len(anchors) / (2 * len(by_day)))
-        points.extend(((d - as_of).days / 42, v / baseline, weight, True) for d, v in by_day.items())
-    intercept, slope = 1.0, 0.0
-    for _ in range(500):
-        gi, gs = 0.0, 0.4 * slope
-        for x, y, w, one_sided in points:
-            err = intercept + slope * x - y
-            if one_sided and err >= 0:
+                **evidence}
+    unit = anchors[-1].value
+    b0, b1 = _fit(anchors, [], as_of)
+    review, by_day = [], {}
+    if include_ordinary:
+        for e in ordinary:
+            expected = (b0 + b1 * ((e.day - as_of).days / 42)) * unit
+            if expected <= 0 or e.value > expected * (1 + ORDINARY_REVIEW_FRACTION):
+                review.append({"source": e.source, "day": e.day.isoformat(),
+                               "observed": e.value, "benchmark_trend": round(expected, 4),
+                               "reason": "High relative to benchmark trend; verify before use"})
                 continue
-            gi += w * err
-            gs += w * x * err
-        intercept -= 0.45 * gi / len(points)
-        slope -= 0.45 * gs / len(points)
-    return {"forecast": round(intercept * baseline, 4), "last_benchmark": baseline,
-            "benchmark_count": len(anchors), "ordinary_days_used": len(by_day) if include_ordinary else 0,
-            "recent_observed_best": floor.value if floor else None,
-            "observed_best_source": floor.source if floor else None}
+            if e.day not in by_day or e.value > by_day[e.day].value:
+                by_day[e.day] = e
+    intercept, _ = _fit(anchors, list(by_day.values()), as_of)
+    return {"forecast": round(intercept * unit, 4),
+            "benchmark_only_forecast": round(b0 * unit, 4),
+            "last_benchmark": unit, "recent_average": round(mean(e.value for e in anchors[-3:]), 4),
+            "benchmark_count": len(anchors), "ordinary_days_used": len(by_day),
+            "ordinary_review_required": review, **evidence}
 
 def backtest(efforts):
     """Rolling-origin evaluation; newly released labels cannot inform past runs."""
@@ -92,10 +121,11 @@ def backtest(efforts):
         anchors_only = predict(efforts, e.day, include_ordinary=False)
         scores.append({"day": e.day.isoformat(), "actual": e.value,
                        "ordinary_aware": model["forecast"], "benchmarks_only": anchors_only["forecast"],
-                       "last_benchmark": model["last_benchmark"]})
+                       "last_benchmark": model["last_benchmark"],
+                       "recent_average": model["recent_average"]})
     return {"scored_checkpoints": len(scores), "absolute_error": {
         k: round(sum(abs(s[k] - s["actual"]) for s in scores) / len(scores), 4) if scores else None
-        for k in ("ordinary_aware", "benchmarks_only", "last_benchmark")}, "checkpoints": scores}
+        for k in ("ordinary_aware", "benchmarks_only", "last_benchmark", "recent_average")}, "checkpoints": scores}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
