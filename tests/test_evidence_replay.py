@@ -43,6 +43,25 @@ class EvidenceReplayTest(unittest.TestCase):
         self.assertEqual(a["prior_exclusions"]["conflicting_activity_rows"], 3)
         self.assertEqual(a["eligible_prior_benchmarks"], 3)
 
+    def test_old_copy_visible_at_cutoff_quarantines_in_window_activity(self):
+        old = replace(self.rows[0], day=date(2025, 12, 15))
+        case = self.rows + [old]
+        r = self.run_case(case)
+        self.assertEqual(r, self.run_case(reversed(case)))
+        self.assertEqual(r["prior_exclusions"]["conflicting_activity_rows"], 3)
+        self.assertEqual(r["eligible_prior_benchmarks"], 3)
+        self.assertNotIn("outside_42_day_window", r["prior_exclusions"])
+
+    def test_same_old_copy_uploaded_at_or_after_cutoff_cannot_change_forecast(self):
+        base = self.run_case(self.rows)
+        for arrival in (TARGET_DAY, date(2026, 2, 9)):
+            with self.subTest(arrival=arrival):
+                old = replace(self.rows[0], day=date(2025, 12, 15), available_on=arrival)
+                r = self.run_case(self.rows + [old])
+                self.assertEqual(r["predicted_w"], base["predicted_w"])
+                self.assertEqual(r["eligible_prior_benchmarks"], 4)
+                self.assertNotIn("conflicting_activity_rows", r["prior_exclusions"])
+
     def test_same_day_anchor_conflict_does_not_select_larger_watts(self):
         copy = replace(self.rows[0], activity_id="ambiguous", watts=400)
         r = self.run_case(self.rows + [copy])
