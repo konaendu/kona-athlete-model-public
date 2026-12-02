@@ -37,6 +37,32 @@ class ModelTest(unittest.TestCase):
                  Effort(END - timedelta(days=1), END + timedelta(days=1), 800, 'benchmark', 'late')]
         self.assertEqual(predict(self.efforts, END), predict(self.efforts + extra, END))
 
+    def test_outlier_is_flagged_not_fitted_and_good_same_day_effort_survives(self):
+        as_of = date(2026, 2, 1)
+        day = date(2026, 1, 30)
+        good = Effort(day, day, 270, 'ordinary', 'good')
+        spike = Effort(day, day, 500, 'ordinary', 'spike')
+        base = predict(self.efforts, as_of)
+        good_result = predict(self.efforts + [good], as_of)
+        result = predict(self.efforts + [good, spike], as_of)
+        self.assertGreater(good_result['forecast'], base['forecast'])
+        self.assertEqual(result['forecast'], good_result['forecast'])
+        self.assertEqual(result['recent_observed_best'], 500)
+        self.assertTrue(result['observed_best_is_unverified'])
+        self.assertEqual(result['ordinary_review_required'][0]['source'], 'spike')
+
+    def test_many_easy_days_do_not_dilute_informative_work(self):
+        as_of = date(2026, 2, 1)
+        days = [as_of - timedelta(days=i) for i in range(2, 28)]
+        extra = [Effort(d, d, 100, 'ordinary', f'easy-{d}') for d in days]
+        self.assertEqual(predict(self.efforts + extra, as_of)['forecast'],
+                         predict(self.efforts, as_of)['forecast'])
+
+    def test_average_baseline_uses_earlier_anchors_only(self):
+        checkpoints = backtest(self.efforts)['checkpoints']
+        self.assertEqual(checkpoints[0]['recent_average'], 253)
+        self.assertEqual(checkpoints[1]['recent_average'], 260)
+
     def test_input_guardrails(self):
         for change in ('duplicate', 'protocol', 'real'):
             r = copy.deepcopy(RAW)
