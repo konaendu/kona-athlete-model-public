@@ -88,15 +88,18 @@ def replay(rows, target_day, target_id):
         age = (target_day - row.day).days
         if age <= 0:
             continue
-        if age > 42:
-            counts["outside_42_day_window"] += 1
-        elif row.available_on >= target_day:
+        if row.available_on >= target_day:
             counts["not_available_at_cutoff"] += 1
         else:
             visible[row.activity_id].append(row)
 
     eligible = []
     for copies in visible.values():
+        # Ignore identities with no visible candidate in the window. For
+        # candidates, older visible copies still participate in reconciliation.
+        if not any((target_day - r.day).days <= 42 for r in copies):
+            counts["outside_42_day_window"] += len(copies)
+            continue
         if len({r.signature for r in copies}) != 1:
             counts["conflicting_activity_rows"] += len(copies)
             continue
