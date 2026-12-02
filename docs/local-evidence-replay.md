@@ -23,3 +23,31 @@ One CSV contains one athlete. Each row is one measured candidate effort, not a p
 Choose the target ID, day and comparable context before looking at its measured power. Keep at least three confirmed, comparable earlier test days in the prior 42 days. Exact copies collapse; contradictory visible copies and ambiguous benchmark days are excluded instead of picking the higher reading. For a candidate activity in the window, check all copies visible at the cutoff, even if an older copy claims a day outside the window. Conflicting dates invalidate that candidate. Copies that arrived too late cannot influence the forecast. The target itself may arrive after its test date because it's used as the answer, never as an input.
 
 The report gives the scored result or a reason for abstaining and counts exclusions from the prior data. Use the [checkpoint rules](first-checkpoint.md). For the fictional fixture, four earlier benchmarks and one ordinary effort survive; a duplicate, a late upload and a different meter do not. The model still misses by 10.92 W versus 4.00 W for the last benchmark. The workflow now handles curated input; the model has not improved or been validated on real data.
+
+## Replay several predeclared checkpoints
+
+Before looking at target watts or results, freeze a second CSV containing
+`target_day,target_id`. Use one athlete per run, one target per day, unique
+activity IDs and strictly increasing dates. Select the full checkpoint
+roster without filtering on outcomes. Keep the real manifest and report local.
+
+```sh
+python3 replay_series.py examples/evidence-fictional.csv examples/evidence-checkpoints.csv
+```
+
+Each checkpoint uses the same rules as the single-target tool. An earlier
+checkpoint can become evidence for a later forecast only if its observation
+was available before the later target day. This is a frozen-model walk-forward
+check, not three independent samples and not permission to tune between dates.
+Freeze model version, eligibility and the target roster for a real pilot.
+If you tune after inspecting these outcomes, use fresh held-out checkpoints
+for confirmation.
+
+The report counts all proposed checkpoints, losses and abstentions, and
+includes the reasons for skipping. All four mean absolute errors use the
+same scored dates. An empty scored set reports null, not zero error.
+The per-checkpoint pass rule has not changed. On the fictional manifest:
+three proposed, two scored (both fail), one abstains; mean absolute error is
+9.50 W for last benchmark, 13.24 W for the ordinary-aware model, 16.50 W for
+recent mean and 14.01 W for the benchmark-only diagnostic. This verifies the
+measurement procedure, not a performance gain or a training effect.

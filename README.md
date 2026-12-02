@@ -38,7 +38,7 @@ python3 -m unittest discover -s tests -v
 
 See [related work](docs/related-work.md) for what current tools already do and what this project still needs to prove.
 
-For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Its example is fictional; any real data stays outside the repository.
+For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Use the same toolchain to [compare predeclared checkpoints on the same scored dates](docs/local-evidence-replay.md#replay-several-predeclared-checkpoints). The examples are fictional; any real data stays outside the repository.
 
 ## Where this goes next
 
