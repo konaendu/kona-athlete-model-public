@@ -13,6 +13,11 @@ def score_checkpoint(raw, target_day):
         raise ValueError("This checkpoint requires a 1200-second cycling power protocol.")
     efforts = read_case(raw)
     target = next((e for e in efforts if e.day == target_day and e.kind == "benchmark"), None)
+    return score_prepared(efforts, target_day, target)
+
+
+def score_prepared(efforts, target_day, target):
+    """Shared scorer; callers must reconcile eligibility and duplicates first."""
     result = {"target_day": target_day.isoformat()}
     if target is None:
         return {**result, "status": "abstain", "reason": "No documented target benchmark"}
