@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "protocol": {"id": "indoor-1200s-meter-a", "metric": "watts", "duration_s": 1200},
+  "efforts": [
+    {"day":"2026-01-02","value":250,"source":"demo-1","kind":"benchmark","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-01-08","value":214,"source":"demo-2","kind":"ordinary","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-01-12","value":253,"source":"demo-3","kind":"benchmark","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-01-21","value":256,"source":"demo-4","kind":"benchmark","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-01-24","value":267,"source":"demo-5","kind":"ordinary","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-02-01","value":271,"source":"demo-6","kind":"benchmark","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-02-03","value":180,"source":"demo-7","kind":"ordinary","protocol_id":"indoor-1200s-meter-a"},
+    {"day":"2026-02-08","value":275,"source":"demo-8","kind":"benchmark","protocol_id":"indoor-1200s-meter-a"}
+  ]
+}
