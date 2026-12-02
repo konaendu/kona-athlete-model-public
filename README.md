@@ -38,6 +38,8 @@ python3 -m unittest discover -s tests -v
 
 See [related work](docs/related-work.md) for what current tools already do and what this project still needs to prove.
 
+For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Its example is fictional; any real data stays outside the repository.
+
 ## Where this goes next
 
 1. **Replay a small real series locally.** Freeze an existing comparable 20-minute effort, hold it out, and compare the four forecasts in the [checkpoint protocol](docs/first-checkpoint.md). Do not force a prediction if the meter, conditions or testing protocol changed.
