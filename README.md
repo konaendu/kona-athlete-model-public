@@ -2,9 +2,9 @@
 
 **Can ordinary training data tell us which coaching decision to make next?**
 
-I’m Florian Bögge, a former professional cyclist and triathlete and the founder of [Kona Endurance](https://konaendurance.com/). I want to build a model that learns from the workouts an athlete actually does, not just the rare days when we have a perfect test. The long-term goal is to compare choices like adding easy volume, trading some of it for subthreshold work, or holding steady, then check whether the choice moved the athlete toward their goal.
+The goal is to learn from the workouts an athlete actually does, not just the rare days with a perfect test. First, test whether ordinary training data improves predictions of a comparable effort. Later, compare coaching choices like adding easy volume, swapping some for subthreshold work, or holding steady, then check whether the chosen plan moved the athlete toward their goal.
 
-**Start with the code:** [model.py](model.py) · [stress_test.py](stress_test.py) · [unit tests](tests/test_model.py) · [fictional training history](examples/synthetic.json).
+**Start with the code:** [model.py](model.py) · [checkpoint.py](checkpoint.py) · [stress_test.py](stress_test.py) · [unit tests](tests/test_model.py) · [fictional training history](examples/synthetic.json).
 
 ## What already exists
 
@@ -21,7 +21,7 @@ The calculators start with a test or a set of inputs. The model starts with **a 
 - A small cycling prototype for one athlete, one comparable protocol, with fictional inputs only.
 - A trend anchored by comparable benchmarks. Ordinary training efforts can contribute one-sided evidence. An unusually high ordinary observation is listed for review and excluded from the forecast; it is not labeled a false reading. The 15% review threshold is an experimental setting relative to the model’s benchmark trend, not a universal wattage limit or a validated detector.
 - A chronological replay compares the ordinary-effort model with a benchmark-only fit, the last benchmark, and the mean of the last three benchmarks. It only uses evidence available before the checkpoint and withholds a point estimate when fewer than three comparable recent benchmarks are available.
-- A stress test and nine unit tests, including a check that a good effort on the same day is not discarded with a suspicious high reading.
+- A runnable checkpoint scores a preselected 20-minute effort against two simple baselines, or abstains if the fixture lacks comparable benchmarks. The stress tests and unit tests check for outliers, same-day data leakage, late uploads and other failure modes.
 
 ## Run it
 
@@ -29,15 +29,18 @@ Python 3.10 or newer. No extra packages, account or credentials.
 
 ```sh
 python3 model.py examples/synthetic.json --as-of 2026-02-10
+python3 checkpoint.py examples/synthetic.json --target-day 2026-02-08
 python3 stress_test.py
 python3 -m unittest discover -s tests -v
 ```
 
 **Stress test:** In this fictional example, the 500 W reading is surfaced for review and leaves the forecast at 255.44 W. The plausible 270 W effort still moves it to 256.86 W. **Replay:** Across two fictional checkpoints, the ordinary-effort model averaged 13.24 W absolute error versus 9.50 W for the last-benchmark baseline. The new guardrail works on the fixture; the model has not earned a claim of better predictive accuracy.
 
+See [related work](docs/related-work.md) for what current tools already do and what this project still needs to prove.
+
 ## Where this goes next
 
-1. **Replay a small real series locally.** Freeze an existing comparable 20-minute effort, hold it out, and compare the three forecasts in the [checkpoint protocol](docs/first-checkpoint.md). Do not force a prediction if the meter, conditions or testing protocol changed.
+1. **Replay a small real series locally.** Freeze an existing comparable 20-minute effort, hold it out, and compare the four forecasts in the [checkpoint protocol](docs/first-checkpoint.md). Do not force a prediction if the meter, conditions or testing protocol changed.
 2. **Estimate how work was absorbed.** Add completed training dose and recovery context only when they improve forecasts on held-out data. Check calibration before showing uncertainty ranges.
 3. **Test coaching choices in shadow mode.** Record the coach's choice, the model's suggestion, what actually happened and the next benchmark. Predicting the outcome of the chosen plan is not evidence that another plan would have worked better.
 
