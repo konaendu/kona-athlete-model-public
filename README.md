@@ -40,6 +40,8 @@ See [related work](docs/related-work.md) for what current tools already do and w
 
 For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Use the same toolchain to [compare predeclared checkpoints on the same scored dates](docs/local-evidence-replay.md#replay-several-predeclared-checkpoints). The examples are fictional; any real data stays outside the repository.
 
+Before scoring real held-out data, [freeze the multi-athlete pilot](docs/paired-pilot.md). Its local CLI reports whether there is enough paired evidence to judge progress.
+
 ## Where this goes next
 
 1. **Replay a small real series locally.** Freeze an existing comparable 20-minute effort, hold it out, and compare the four forecasts in the [checkpoint protocol](docs/first-checkpoint.md). Do not force a prediction if the meter, conditions or testing protocol changed.
