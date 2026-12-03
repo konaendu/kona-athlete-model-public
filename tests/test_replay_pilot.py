@@ -1,0 +1,70 @@
+from io import StringIO
+from pathlib import Path
+import tempfile
+import unittest
+
+from replay_pilot import run_pilot, summarize_pilot
+
+
+def series(errors, abstained=0):
+    checkpoints = [{"status": "pass" if a < b and a < c and a <= 5 else "fail",
+                    "actual_w": 250, "predicted_w": {
+                        "ordinary_aware": 250 + a, "last_benchmark": 250 + b,
+                        "recent_mean": 250 + c, "benchmark_only": 260,
+                    }} for a, b, c in errors]
+    return {"proposed": len(errors) + abstained, "paired_scored": len(errors),
+            "passed_checkpoint_gate": sum(x["status"] == "pass" for x in checkpoints),
+            "checkpoints": checkpoints}
+
+
+class PilotTests(unittest.TestCase):
+    def test_pass_with_paired_coverage_and_replicated_wins(self):
+        good = series([(2, 6, 8)] * 4, abstained=1)
+        poor = series([(4, 3, 6)] * 4, abstained=1)
+        report = summarize_pilot([good, good, poor])
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["series_beating_both_baselines"], 2)
+        self.assertEqual(report["paired_scored"], 12)
+        self.assertEqual(report["abstained"], 3)
+        self.assertEqual(report["passed_checkpoint_gate"], 8)
+
+    def test_many_dates_from_one_series_cannot_substitute(self):
+        report = summarize_pilot([series([(2, 6, 8)] * 20)])
+        self.assertEqual(report["status"], "insufficient")
+        self.assertIn("fewer_than_three_independent_series", report["reasons"])
+
+    def test_below_coverage_is_insufficient_even_with_all_wins(self):
+        report = summarize_pilot([series([(1, 6, 8)] * 4, abstained=2)] * 3)
+        self.assertEqual(report["status"], "insufficient")
+        self.assertIn("scored_coverage_below_75_percent", report["reasons"])
+
+    def test_pool_winner_cannot_mask_losing_in_two_series(self):
+        report = summarize_pilot([series([(1, 20, 20)] * 12),
+                                 series([(5, 1, 1)] * 4),
+                                 series([(5, 1, 1)] * 4)])
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["reasons"],
+                         ["fewer_than_two_thirds_of_series_beat_both_baselines"])
+
+    def test_aggregate_tie_with_last_benchmark_fails(self):
+        report = summarize_pilot([series([(2, 2, 8)] * 4)] * 3)
+        self.assertEqual(report["status"], "fail")
+        self.assertIn("pooled_error_did_not_beat_both_baselines", report["reasons"])
+
+    def test_empty_paired_cohort_reports_no_error(self):
+        report = summarize_pilot([series([], abstained=4)] * 3)
+        self.assertEqual(report["status"], "insufficient")
+        self.assertTrue(all(x is None for x in report["paired_mae_w"].values()))
+
+    def test_manifest_rejects_reordered_copy_as_new_series(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            lines = (fixture / "evidence-fictional.csv").read_text().splitlines()
+            (path / "first.csv").write_text("\n".join(lines) + "\n")
+            (path / "copy.csv").write_text("\n".join([lines[0], *reversed(lines[1:])]) + "\n")
+            (path / "roster.csv").write_text((fixture / "evidence-checkpoints.csv").read_text())
+            manifest = StringIO("series_id,observations_csv,checkpoints_csv\n"
+                                "first,first.csv,roster.csv\nsecond,copy.csv,roster.csv\n")
+            with self.assertRaisesRegex(ValueError, "Duplicate observation series"):
+                run_pilot(manifest, path)
