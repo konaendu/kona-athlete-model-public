@@ -6,12 +6,46 @@ import hashlib
 import json
 from pathlib import Path
 
-from evidence_replay import read_observations
+from evidence_replay import preflight, read_observations
 from replay_series import MODELS, read_manifest, replay_series
 
 MIN_SERIES = 3
 MIN_SCORED_PER_SERIES = 4
 MIN_COVERAGE = Fraction(3, 4)
+
+
+def coverage_shortfalls(counts, proposed):
+    insufficient = []
+    if len(counts) < MIN_SERIES:
+        insufficient.append("fewer_than_three_independent_series")
+    if any(n < MIN_SCORED_PER_SERIES for n in counts):
+        insufficient.append("fewer_than_four_scored_checkpoints_in_a_series")
+    if not proposed or Fraction(sum(counts), proposed) < MIN_COVERAGE:
+        insufficient.append("scored_coverage_below_75_percent")
+    return insufficient
+
+
+def summarize_preflight(series):
+    proposed = sum(r["proposed"] for r in series)
+    counts = [r["ready_for_replay"] for r in series]
+    gaps = coverage_shortfalls(counts, proposed)
+    labels = {
+        "fewer_than_four_scored_checkpoints_in_a_series":
+            "fewer_than_four_ready_checkpoints_in_a_series",
+        "scored_coverage_below_75_percent": "ready_coverage_below_75_percent",
+    }
+    return {
+        "status": "insufficient" if gaps else "ready_for_replay",
+        "reasons": [labels.get(gap, gap) for gap in gaps], "series": len(series), "proposed": proposed,
+        "ready_for_replay": sum(counts), "abstained": proposed - sum(counts),
+    }
+
+
+def preflight_series(observations, targets):
+    checkpoints = [preflight(observations, day, identity) for day, identity in targets]
+    ready = sum(x["status"] == "ready_for_replay" for x in checkpoints)
+    return {"proposed": len(checkpoints), "ready_for_replay": ready,
+            "abstained": len(checkpoints) - ready, "checkpoints": checkpoints}
 
 
 def summarize_pilot(series):
@@ -41,13 +75,8 @@ def summarize_pilot(series):
 
     paired_mae = means([x for r in series for x in errors(r)])
     series_wins = sum(beats_baselines(means(errors(r))) for r in scored)
-    insufficient = []
-    if len(series) < MIN_SERIES:
-        insufficient.append("fewer_than_three_independent_series")
-    if any(r["paired_scored"] < MIN_SCORED_PER_SERIES for r in series):
-        insufficient.append("fewer_than_four_scored_checkpoints_in_a_series")
-    if not proposed or Fraction(count, proposed) < MIN_COVERAGE:
-        insufficient.append("scored_coverage_below_75_percent")
+    insufficient = coverage_shortfalls(
+        [r["paired_scored"] for r in series], proposed)
     failures = []
     if not insufficient:
         if not beats_baselines(paired_mae):
@@ -72,7 +101,7 @@ def summarize_pilot(series):
     }
 
 
-def run_pilot(stream, base_directory):
+def run_pilot(stream, base_directory, *, preflight_only=False):
     """One manifest row per independently verified, consented athlete series."""
     reader = csv.DictReader(stream)
     if reader.fieldnames != ["series_id", "observations_csv", "checkpoints_csv"]:
@@ -101,22 +130,29 @@ def run_pilot(stream, base_directory):
             seen.add(identity)
             with roster.open(encoding="utf-8-sig", newline="") as handle:
                 targets = read_manifest(handle)
-            results[label] = replay_series(observations, targets)
+            evaluate = preflight_series if preflight_only else replay_series
+            results[label] = evaluate(observations, targets)
         except (OSError, ValueError, csv.Error) as exc:
             message = "Unable to read local CSV." if isinstance(exc, OSError) else str(exc)
             raise ValueError(f"Pilot row {line}: {message}") from None
     if not results:
         raise ValueError("Pilot manifest has no series.")
+    if preflight_only:
+        return {"preflight": summarize_preflight(tuple(results.values())),
+                "results_by_series": results}
     return {"pilot": summarize_pilot(results.values()), "results_by_series": results}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pilot_manifest", type=Path)
+    parser.add_argument("--preflight", action="store_true",
+                        help="Check coverage without fitting forecasts or printing power.")
     args = parser.parse_args()
     try:
         with args.pilot_manifest.open(encoding="utf-8-sig", newline="") as stream:
-            report = run_pilot(stream, args.pilot_manifest.resolve().parent)
+            report = run_pilot(stream, args.pilot_manifest.resolve().parent,
+                               preflight_only=args.preflight)
     except (OSError, ValueError, csv.Error) as exc:
         parser.error("Unable to read local pilot manifest." if isinstance(exc, OSError)
                      else str(exc))
