@@ -31,6 +31,25 @@ Before inspecting held-out power or results:
 python3 replay_pilot.py examples/evidence-pilot.csv
 ```
 
+## Check whether the evidence is sufficient before scoring
+
+```sh
+python3 replay_pilot.py examples/evidence-pilot.csv --preflight
+```
+
+Preflight uses the same chronology, context and copy checks as replay. It
+reports eligible prior observations, abstention reasons and whether the
+frozen cohort has enough ready checkpoints. It does not fit the model or
+print measured watts, forecasts or errors. The input parser still reads
+power to validate the rows and detect conflicting copies; this hides results
+from the reviewer, not from the parser. It does not prove comparability,
+consent or independence. Keep the manifest unchanged and report all frozen
+candidates, including abstentions; don't use the report to remove misses.
+
+The fictional preflight reports 2 ready and 1 abstention across 3 proposed
+dates from one series, so coverage remains insufficient to score a real
+pilot. The normal scoring output for this fixture is unchanged.
+
 ## Decision rule fixed before the real pilot
 
 - **Insufficient:** fewer than three independent athlete series, fewer than

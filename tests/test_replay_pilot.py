@@ -2,8 +2,9 @@ from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from replay_pilot import run_pilot, summarize_pilot
+from replay_pilot import run_pilot, summarize_pilot, summarize_preflight
 
 
 def series(errors, abstained=0):
@@ -55,6 +56,34 @@ class PilotTests(unittest.TestCase):
         report = summarize_pilot([series([], abstained=4)] * 3)
         self.assertEqual(report["status"], "insufficient")
         self.assertTrue(all(x is None for x in report["paired_mae_w"].values()))
+
+    def test_preflight_uses_same_eligibility_without_calling_scorer(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        with (fixture / "evidence-pilot.csv").open() as handle:
+            scored = run_pilot(handle, fixture)
+        with patch("evidence_replay.score_prepared", side_effect=AssertionError):
+            with (fixture / "evidence-pilot.csv").open() as handle:
+                report = run_pilot(handle, fixture, preflight_only=True)
+        self.assertEqual(report["preflight"]["status"], "insufficient")
+        self.assertEqual(report["preflight"]["ready_for_replay"], 2)
+        for key, result in report["results_by_series"].items():
+            for actual, replayed in zip(result["checkpoints"],
+                                        scored["results_by_series"][key]["checkpoints"]):
+                self.assertEqual(set(actual) - {"reason"},
+                                 {"target_day", "status", "eligible_prior_benchmarks",
+                                  "eligible_prior_ordinary", "prior_exclusions"})
+                self.assertEqual(actual["status"] == "abstain", replayed["status"] == "abstain")
+                self.assertEqual(actual.get("reason"), replayed.get("reason"))
+                self.assertEqual(actual["prior_exclusions"], replayed["prior_exclusions"])
+
+    def test_preflight_ready_at_coverage_boundary_not_a_model_pass(self):
+        rows = [{"proposed": 5, "ready_for_replay": 4},
+                {"proposed": 5, "ready_for_replay": 4},
+                {"proposed": 6, "ready_for_replay": 4}]
+        self.assertEqual(summarize_preflight(rows)["status"], "ready_for_replay")
+        rows[-1]["proposed"] += 1
+        self.assertEqual(summarize_preflight(rows)["reasons"],
+                         ["ready_coverage_below_75_percent"])
 
     def test_manifest_rejects_reordered_copy_as_new_series(self):
         fixture = Path(__file__).resolve().parents[1] / "examples"

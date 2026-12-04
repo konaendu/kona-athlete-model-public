@@ -61,14 +61,12 @@ def read_observations(stream):
     return rows
 
 
-def replay(rows, target_day, target_id):
-    """Score a predeclared target; chronology gates precede prior deduplication."""
+def prepare(rows, target_day, target_id):
+    """Reconcile visible data once for both preflight and scored replay."""
     counts = Counter()
 
     def abstain(reason):
-        return {"target_day": target_day.isoformat(), "status": "abstain",
-                "reason": reason, "eligible_prior_benchmarks": 0,
-                "eligible_prior_ordinary": 0, "prior_exclusions": dict(counts)}
+        return None, (), counts, reason
 
     rows = tuple(rows)
     targets = [r for r in rows if r.activity_id == target_id]
@@ -124,11 +122,32 @@ def replay(rows, target_day, target_id):
         else:
             selected.append(row.as_effort())
 
-    result = score_prepared(selected, target_day, target.as_effort())
-    return {**result,
-            "eligible_prior_benchmarks": sum(e.kind == "benchmark" for e in selected),
+    return target, selected, counts, None
+
+
+def evidence_counts(selected, counts):
+    return {"eligible_prior_benchmarks": sum(e.kind == "benchmark" for e in selected),
             "eligible_prior_ordinary": sum(e.kind == "ordinary" for e in selected),
             "prior_exclusions": {k: v for k, v in sorted(counts.items()) if v}}
+
+
+def preflight(rows, target_day, target_id):
+    """Report readiness without fitting a forecast or displaying power."""
+    _, selected, counts, reason = prepare(rows, target_day, target_id)
+    evidence = evidence_counts(selected, counts)
+    if reason is None and evidence["eligible_prior_benchmarks"] < 3:
+        reason = "Fewer than three recent comparable benchmarks"
+    return {"target_day": target_day.isoformat(),
+            "status": "abstain" if reason else "ready_for_replay",
+            **({"reason": reason} if reason else {}), **evidence}
+
+
+def replay(rows, target_day, target_id):
+    """Score a predeclared target; chronology gates precede prior deduplication."""
+    target, selected, counts, reason = prepare(rows, target_day, target_id)
+    result = ({"target_day": target_day.isoformat(), "status": "abstain", "reason": reason}
+              if reason else score_prepared(selected, target_day, target.as_effort()))
+    return {**result, **evidence_counts(selected, counts)}
 
 
 def main():
