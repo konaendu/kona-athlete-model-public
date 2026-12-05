@@ -57,6 +57,7 @@ class CheckpointTest(unittest.TestCase):
         with patch("checkpoint.predict", return_value={
             "forecast": 267, "benchmark_only_forecast": 265,
             "last_benchmark": 263, "recent_average": 260, "benchmark_count": 4,
+            "ordinary_days_used": 0,
         }):
             result = score_checkpoint(RAW, TARGET)
         self.assertEqual(result["absolute_error_w"]["ordinary_aware"], 8)

@@ -47,8 +47,26 @@ consent or independence. Keep the manifest unchanged and report all frozen
 candidates, including abstentions; don't use the report to remove misses.
 
 The fictional preflight reports 2 ready and 1 abstention across 3 proposed
-dates from one series, so coverage remains insufficient to score a real
-pilot. The normal scoring output for this fixture is unchanged.
+dates from one series, so coverage remains insufficient to judge a real
+pilot.
+
+## Check whether ordinary efforts were actually used
+
+The separate `ordinary_exposure` diagnostic counts ready checkpoints with
+eligible ordinary evidence. In the scored run it also counts paired dates
+with at least one ordinary day included by the forecast after its quality
+filters. On exactly those dates it compares ordinary-aware and benchmark-only
+mean absolute error, using the same targets and without changing the primary
+cohort or gate. Inclusion does not mean a one-sided observation changed the
+forecast. If no scored dates used ordinary data, the diagnostic is
+`uninformative_no_exposure` and both errors are null, not an informative tie.
+Preflight reports eligibility only; it never fits the model to check use.
+
+The existing fictional example covers ordinary evidence on both scored dates.
+A test delays the ordinary file until the first scored date's cutoff, leaving
+only the later date exposed. Benchmark-only and eligible-but-filtered
+fixtures both give zero exposure. These checks verify reporting, not that
+ordinary evidence improves predictions.
 
 ## Decision rule fixed before the real pilot
 

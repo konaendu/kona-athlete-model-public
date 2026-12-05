@@ -101,6 +101,30 @@ def summarize_pilot(series):
     }
 
 
+def summarize_ordinary_exposure(results, *, preflight_only=False):
+    """Report ordinary-evidence coverage separately from the frozen pilot gate."""
+    checkpoints = [x for r in results for x in r["checkpoints"]]
+    ready = {"ready_for_replay"} if preflight_only else {"pass", "fail"}
+    eligible = [x for x in checkpoints
+                if x["status"] in ready and x["eligible_prior_ordinary"] > 0]
+    report = {"ready_with_eligible_ordinary": len(eligible)}
+    if preflight_only:
+        return report
+
+    exposed = [x for x in eligible if x["ordinary_days_used"] > 0]
+    report.update({
+        "paired_scored_using_ordinary": len(exposed),
+        "status": "descriptive_only" if exposed else "uninformative_no_exposure",
+        "paired_mae_w": {
+            name: round(float(sum(abs(Fraction(str(x["predicted_w"][name]))
+                                      - Fraction(str(x["actual_w"]))) for x in exposed)
+                              / len(exposed)), 4) if exposed else None
+            for name in ("ordinary_aware", "benchmark_only")
+        },
+    })
+    return report
+
+
 def run_pilot(stream, base_directory, *, preflight_only=False):
     """One manifest row per independently verified, consented athlete series."""
     reader = csv.DictReader(stream)
@@ -137,10 +161,13 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
             raise ValueError(f"Pilot row {line}: {message}") from None
     if not results:
         raise ValueError("Pilot manifest has no series.")
+    diagnostic = summarize_ordinary_exposure(
+        results.values(), preflight_only=preflight_only)
     if preflight_only:
         return {"preflight": summarize_preflight(tuple(results.values())),
-                "results_by_series": results}
-    return {"pilot": summarize_pilot(results.values()), "results_by_series": results}
+                "results_by_series": results, "ordinary_exposure": diagnostic}
+    return {"pilot": summarize_pilot(results.values()), "results_by_series": results,
+            "ordinary_exposure": diagnostic}
 
 
 def main():
