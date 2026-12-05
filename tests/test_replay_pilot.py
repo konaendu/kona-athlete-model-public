@@ -85,6 +85,44 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(summarize_preflight(rows)["reasons"],
                          ["ready_coverage_below_75_percent"])
 
+    def test_ordinary_diagnostic_tracks_eligible_and_used_on_exact_same_cases(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        original = (fixture / "evidence-fictional.csv").read_text()
+        row = next(line for line in original.splitlines() if ",ordinary," in line)
+        no_ordinary = original.replace(row + "\n", "")
+        # The ordinary effort only becomes available after the first scored cutoff.
+        mixed = original.replace(row, row.replace("2026-01-24,2026-01-24",
+                                                   "2026-01-24,2026-02-01"))
+        outlier = mixed.replace(",1200,267,ordinary,", ",1200,550,ordinary,")
+        manifest = "series_id,observations_csv,checkpoints_csv\ndemo,obs.csv,targets.csv\n"
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "targets.csv").write_text((fixture / "evidence-checkpoints.csv").read_text())
+            for case, eligible, expected in [(no_ordinary, 0, 0), (mixed, 1, 1), (outlier, 1, 0)]:
+                with self.subTest(eligible=eligible, exposed=expected):
+                    (path / "obs.csv").write_text(case)
+                    pre = run_pilot(StringIO(manifest), path, preflight_only=True)
+                    scored = run_pilot(StringIO(manifest), path)
+                    diag = scored["ordinary_exposure"]
+                    self.assertEqual(pre["ordinary_exposure"],
+                                     {"ready_with_eligible_ordinary": eligible})
+                    self.assertEqual(diag["ready_with_eligible_ordinary"], eligible)
+                    self.assertEqual(diag["paired_scored_using_ordinary"], expected)
+                    self.assertEqual(scored["pilot"]["paired_scored"], 2)
+                    self.assertEqual(scored["pilot"]["abstained"], 1)
+                    self.assertEqual(scored["pilot"]["status"], "insufficient")
+                    last = scored["results_by_series"]["demo"]["checkpoints"][-1]
+                    self.assertEqual(last["ordinary_days_used"], expected)
+                    if expected:
+                        self.assertEqual(diag["status"], "descriptive_only")
+                        self.assertEqual(diag["paired_mae_w"], {
+                            name: last["absolute_error_w"][name]
+                            for name in ("ordinary_aware", "benchmark_only")
+                        })
+                    else:
+                        self.assertEqual(diag["status"], "uninformative_no_exposure")
+                        self.assertTrue(all(v is None for v in diag["paired_mae_w"].values()))
+
     def test_manifest_rejects_reordered_copy_as_new_series(self):
         fixture = Path(__file__).resolve().parents[1] / "examples"
         with tempfile.TemporaryDirectory() as temp:

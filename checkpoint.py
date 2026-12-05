@@ -44,6 +44,7 @@ def score_prepared(efforts, target_day, target):
         "absolute_error_w": {name: round(value, 4) for name, value in errors.items()},
         "tolerance_w": round(tolerance, 4),
         "prior_benchmarks": forecast["benchmark_count"],
+        "ordinary_days_used": forecast["ordinary_days_used"],
     }
 
 
