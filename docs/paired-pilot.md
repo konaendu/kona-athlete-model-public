@@ -22,10 +22,13 @@ Before inspecting held-out power or results:
    use a fresh holdout to test the changed model.
 3. Prepare one local pilot manifest with
    `series_id,observations_csv,checkpoints_csv`. Paths may be absolute or
-   relative to the pilot manifest. Use opaque series IDs. The CLI rejects
-   identical observation sets, but it cannot verify identity, consent,
-   trace quality, or whether differently exported files came from the same
-   athlete. Keep all real inputs and outputs out of this repository.
+   relative to the pilot manifest. Use opaque series IDs and canonical activity
+   IDs unique across the pilot (namespace provider-local IDs and map known
+   copies to the same canonical ID). Both modes reject identical observation
+   sets or a shared activity ID across series before evaluating any series.
+   Resolve overlapping exports locally, not by renaming copies. This check
+   cannot verify athlete identity, consent, trace quality, or copies with
+   unrelated IDs. Keep all real inputs and outputs out of this repository.
 
 ```sh
 python3 replay_pilot.py examples/evidence-pilot.csv

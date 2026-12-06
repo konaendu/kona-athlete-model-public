@@ -130,14 +130,15 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
     reader = csv.DictReader(stream)
     if reader.fieldnames != ["series_id", "observations_csv", "checkpoints_csv"]:
         raise ValueError("Pilot headers must be series_id,observations_csv,checkpoints_csv.")
-    results = {}
+    prepared = {}
     seen = set()
+    seen_activity_ids = set()
     for row in reader:
         line = reader.line_num
         if None in row or any(not v or not v.strip() for v in row.values()):
             raise ValueError(f"Invalid pilot row {line}.")
         label = row["series_id"].strip()
-        if label in results:
+        if label in prepared:
             raise ValueError(f"Duplicate series ID on pilot row {line}.")
         try:
             case = base_directory / row["observations_csv"].strip()
@@ -152,15 +153,21 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
             if identity in seen:
                 raise ValueError("Duplicate observation series.")
             seen.add(identity)
+            activity_ids = {observation.activity_id for observation in observations}
+            if not seen_activity_ids.isdisjoint(activity_ids):
+                raise ValueError("Activity ID appears in multiple series.")
+            seen_activity_ids.update(activity_ids)
             with roster.open(encoding="utf-8-sig", newline="") as handle:
                 targets = read_manifest(handle)
-            evaluate = preflight_series if preflight_only else replay_series
-            results[label] = evaluate(observations, targets)
+            prepared[label] = (observations, targets)
         except (OSError, ValueError, csv.Error) as exc:
             message = "Unable to read local CSV." if isinstance(exc, OSError) else str(exc)
             raise ValueError(f"Pilot row {line}: {message}") from None
-    if not results:
+    if not prepared:
         raise ValueError("Pilot manifest has no series.")
+    # Validate the entire manifest before evaluating any series.
+    evaluate = preflight_series if preflight_only else replay_series
+    results = {label: evaluate(*inputs) for label, inputs in prepared.items()}
     diagnostic = summarize_ordinary_exposure(
         results.values(), preflight_only=preflight_only)
     if preflight_only:
