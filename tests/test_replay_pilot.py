@@ -135,3 +135,47 @@ class PilotTests(unittest.TestCase):
                                 "first,first.csv,roster.csv\nsecond,copy.csv,roster.csv\n")
             with self.assertRaisesRegex(ValueError, "Duplicate observation series"):
                 run_pilot(manifest, path)
+
+    def test_manifest_rejects_overlapping_series_before_any_forecast(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        source = (fixture / "evidence-fictional.csv").read_text()
+        manifest = ("series_id,observations_csv,checkpoints_csv\n"
+                    "first,first.csv,roster.csv\nsecond,second.csv,roster.csv\n")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "first.csv").write_text(source)
+            (path / "second.csv").write_text("\n".join(source.splitlines()[:-1]) + "\n")
+            (path / "roster.csv").write_text((fixture / "evidence-checkpoints.csv").read_text())
+            for preflight_only in (False, True):
+                with self.subTest(preflight_only=preflight_only), patch(
+                    "replay_pilot.replay_series", side_effect=AssertionError("forecast executed")
+                ), patch(
+                    "replay_pilot.preflight_series", side_effect=AssertionError("preflight executed")
+                ):
+                    with self.assertRaisesRegex(
+                        ValueError, r"^Pilot row 3: Activity ID appears in multiple series\.$"
+                    ):
+                        run_pilot(StringIO(manifest), path, preflight_only=preflight_only)
+
+    def test_manifest_allows_same_dates_for_distinct_activity_ids(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        manifest = ("series_id,observations_csv,checkpoints_csv\n"
+                    "first,first.csv,first-targets.csv\nsecond,second.csv,second-targets.csv\n")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            for label in ("first", "second"):
+                for source, target in (
+                    ("evidence-fictional.csv", f"{label}.csv"),
+                    ("evidence-checkpoints.csv", f"{label}-targets.csv"),
+                ):
+                    lines = (fixture / source).read_text().splitlines()
+                    id_column = "activity_id" if source == "evidence-fictional.csv" else "target_id"
+                    index = lines[0].split(",").index(id_column)
+                    rows = [r.split(",") for r in lines[1:]]
+                    for row in rows:
+                        row[index] = f"{label}-{row[index]}"
+                    data = [lines[0], *(",".join(row) for row in rows)]
+                    (path / target).write_text("\n".join(data) + "\n")
+            result = run_pilot(StringIO(manifest), path, preflight_only=True)
+            self.assertEqual(result["preflight"]["series"], 2)
+            self.assertEqual(result["preflight"]["ready_for_replay"], 4)
