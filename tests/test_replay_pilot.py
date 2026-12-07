@@ -179,3 +179,34 @@ class PilotTests(unittest.TestCase):
             result = run_pilot(StringIO(manifest), path, preflight_only=True)
             self.assertEqual(result["preflight"]["series"], 2)
             self.assertEqual(result["preflight"]["ready_for_replay"], 4)
+
+    def test_frozen_revision_detects_changes_to_either_input_before_scoring(self):
+        fixture = Path(__file__).resolve().parents[1] / "examples"
+        manifest = "series_id,observations_csv,checkpoints_csv\ndemo,obs.csv,targets.csv\n"
+        files = {k: (fixture / name).read_bytes() for k, name in (
+            ("obs.csv", "evidence-fictional.csv"),
+            ("targets.csv", "evidence-checkpoints.csv"),
+        )}
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            for name, content in files.items():
+                (base / name).write_bytes(content)
+            frozen = run_pilot(StringIO(manifest), base, preflight_only=True)["input_revision"]
+            self.assertRegex(frozen, r"^[0-9a-f]{64}$")
+            scored = run_pilot(StringIO(manifest), base, expected_input_revision=frozen)
+            self.assertEqual(scored["input_revision"], frozen)
+            self.assertEqual(scored["pilot"]["paired_scored"], 2)
+            for name, content in files.items():
+                with self.subTest(name=name), patch(
+                    "replay_pilot.replay_series", side_effect=AssertionError("forecast executed")
+                ):
+                    # Simulate an otherwise valid changed file; detect any byte revision.
+                    path = base / name
+                    path.write_bytes(content + b"\n")
+                    with self.assertRaisesRegex(ValueError, "no longer match"):
+                        run_pilot(StringIO(manifest), base, expected_input_revision=frozen)
+                    path.write_bytes(content)
+
+    def test_malformed_expected_revision_rejects_before_file_reads(self):
+        with self.assertRaisesRegex(ValueError, "lowercase SHA-256"):
+            run_pilot(StringIO(""), Path("."), expected_input_revision="typo")
