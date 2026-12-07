@@ -49,6 +49,20 @@ from the reviewer, not from the parser. It does not prove comparability,
 consent or independence. Keep the manifest unchanged and report all frozen
 candidates, including abstentions; don't use the report to remove misses.
 
+Save the preflight report privately. To score the same input revision, copy its
+`input_revision` into a local `REVISION` variable, then run:
+
+```sh
+python3 replay_pilot.py examples/evidence-pilot.csv --expect-input-revision "$REVISION"
+```
+
+The optional guard rejects a changed input before any forecasts run. The revision
+covers the ordered series IDs and the exact bytes of the referenced observation
+and checkpoint CSVs, not their paths; moving the same files is fine. Even a CSV
+line-ending change counts as a new input revision. This is a local integrity
+check, not a consent or authenticity check. Record the code commit separately
+and keep real input digests and reports private.
+
 The fictional preflight reports 2 ready and 1 abstention across 3 proposed
 dates from one series, so coverage remains insufficient to judge a real
 pilot.

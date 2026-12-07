@@ -3,7 +3,9 @@ import argparse
 import csv
 from fractions import Fraction
 import hashlib
+import io
 import json
+import re
 from pathlib import Path
 
 from evidence_replay import preflight, read_observations
@@ -125,12 +127,16 @@ def summarize_ordinary_exposure(results, *, preflight_only=False):
     return report
 
 
-def run_pilot(stream, base_directory, *, preflight_only=False):
+def run_pilot(stream, base_directory, *, preflight_only=False, expected_input_revision=None):
     """One manifest row per independently verified, consented athlete series."""
+    if expected_input_revision is not None and not re.fullmatch(
+            r"[0-9a-f]{64}", expected_input_revision):
+        raise ValueError("Expected input revision must be a lowercase SHA-256 digest.")
     reader = csv.DictReader(stream)
     if reader.fieldnames != ["series_id", "observations_csv", "checkpoints_csv"]:
         raise ValueError("Pilot headers must be series_id,observations_csv,checkpoints_csv.")
     prepared = {}
+    input_members = []
     seen = set()
     seen_activity_ids = set()
     for row in reader:
@@ -145,8 +151,10 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
             roster = base_directory / row["checkpoints_csv"].strip()
             # Reject identical copies and semantically identical files even if
             # the input rows were reordered. This is not an identity resolver.
-            with case.open(encoding="utf-8-sig", newline="") as handle:
-                observations = tuple(read_observations(handle))
+            # Hash the same bytes we parse, not a second read after validation.
+            case_bytes = case.read_bytes()
+            observations = tuple(read_observations(
+                io.StringIO(case_bytes.decode("utf-8-sig"), newline="")))
             identity = hashlib.sha256(
                 repr(sorted(map(repr, set(observations)))).encode("utf-8")
             ).digest()
@@ -157,14 +165,22 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
             if not seen_activity_ids.isdisjoint(activity_ids):
                 raise ValueError("Activity ID appears in multiple series.")
             seen_activity_ids.update(activity_ids)
-            with roster.open(encoding="utf-8-sig", newline="") as handle:
-                targets = read_manifest(handle)
+            roster_bytes = roster.read_bytes()
+            targets = read_manifest(io.StringIO(roster_bytes.decode("utf-8-sig"), newline=""))
             prepared[label] = (observations, targets)
+            input_members.append([label, hashlib.sha256(case_bytes).hexdigest(),
+                                  hashlib.sha256(roster_bytes).hexdigest()])
         except (OSError, ValueError, csv.Error) as exc:
             message = "Unable to read local CSV." if isinstance(exc, OSError) else str(exc)
             raise ValueError(f"Pilot row {line}: {message}") from None
     if not prepared:
         raise ValueError("Pilot manifest has no series.")
+    revision = hashlib.sha256(json.dumps(
+        ["kona-pilot-input-v1", input_members], separators=(",", ":"), ensure_ascii=True
+    ).encode("ascii")).hexdigest()
+    if expected_input_revision is not None and revision != expected_input_revision:
+        raise ValueError("Pilot inputs no longer match the frozen input revision.")
+
     # Validate the entire manifest before evaluating any series.
     evaluate = preflight_series if preflight_only else replay_series
     results = {label: evaluate(*inputs) for label, inputs in prepared.items()}
@@ -172,9 +188,10 @@ def run_pilot(stream, base_directory, *, preflight_only=False):
         results.values(), preflight_only=preflight_only)
     if preflight_only:
         return {"preflight": summarize_preflight(tuple(results.values())),
-                "results_by_series": results, "ordinary_exposure": diagnostic}
+                "results_by_series": results, "ordinary_exposure": diagnostic,
+                "input_revision": revision}
     return {"pilot": summarize_pilot(results.values()), "results_by_series": results,
-            "ordinary_exposure": diagnostic}
+            "ordinary_exposure": diagnostic, "input_revision": revision}
 
 
 def main():
@@ -182,11 +199,14 @@ def main():
     parser.add_argument("pilot_manifest", type=Path)
     parser.add_argument("--preflight", action="store_true",
                         help="Check coverage without fitting forecasts or printing power.")
+    parser.add_argument("--expect-input-revision", metavar="SHA256",
+                        help="Reject changed observations or checkpoint roster before scoring.")
     args = parser.parse_args()
     try:
         with args.pilot_manifest.open(encoding="utf-8-sig", newline="") as stream:
             report = run_pilot(stream, args.pilot_manifest.resolve().parent,
-                               preflight_only=args.preflight)
+                               preflight_only=args.preflight,
+                               expected_input_revision=args.expect_input_revision)
     except (OSError, ValueError, csv.Error) as exc:
         parser.error("Unable to read local pilot manifest." if isinstance(exc, OSError)
                      else str(exc))
