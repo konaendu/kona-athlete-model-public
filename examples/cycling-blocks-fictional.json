@@ -1,0 +1,187 @@
+{
+  "test": {
+    "kind": "kona_cycling_test_v1",
+    "mass_kg": 72,
+    "ramp": {
+      "attempted_w": 375,
+      "last_completed_w": 350,
+      "attempted_seconds": 16,
+      "start_w": 75,
+      "step_w": 25,
+      "step_seconds": 30,
+      "evidence": "reported",
+      "protocol_id": "fictional-30s-ramp-v1",
+      "date": "2025-01-02"
+    },
+    "efforts": {}
+  },
+  "design": {
+    "kind": "time_matched_cycling_blocks_v1",
+    "frozen_on": "2025-01-01",
+    "block_protocol_id": "example-block-v1",
+    "benchmark_protocol_id": "fictional-12-minute-after-controlled-work",
+    "dose_definition_id": "example-fixed-power-zones-v1",
+    "preload_kj": 700,
+    "preload_tolerance_kj": 20,
+    "worthwhile_delta_w": 5,
+    "planned_minutes": 600,
+    "block_days": 14,
+    "planned_subthreshold_minutes": {
+      "more_subthreshold": 90,
+      "more_easy": 30
+    },
+    "min_swap_minutes": 45,
+    "order": [
+      "more_easy",
+      "more_subthreshold",
+      "more_subthreshold",
+      "more_easy"
+    ]
+  },
+  "blocks": [
+    {
+      "arm": "more_easy",
+      "start": "2025-01-04",
+      "end": "2025-01-17",
+      "dose_definition_id": "example-fixed-power-zones-v1",
+      "dose_verified": true,
+      "recovery_comparable": true,
+      "fueling_comparable": true,
+      "no_major_disruption": true,
+      "total_min": 600,
+      "easy_min": 560,
+      "subthreshold_min": 30,
+      "before": {
+        "activity_id": "fictional-0-0",
+        "date": "2025-01-03",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 240
+      },
+      "after": {
+        "activity_id": "fictional-0-1",
+        "date": "2025-01-18",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 241
+      },
+      "block_protocol_id": "example-block-v1"
+    },
+    {
+      "arm": "more_subthreshold",
+      "start": "2025-01-25",
+      "end": "2025-02-07",
+      "dose_definition_id": "example-fixed-power-zones-v1",
+      "dose_verified": true,
+      "recovery_comparable": true,
+      "fueling_comparable": true,
+      "no_major_disruption": true,
+      "total_min": 600,
+      "easy_min": 500,
+      "subthreshold_min": 90,
+      "before": {
+        "activity_id": "fictional-1-0",
+        "date": "2025-01-24",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 240
+      },
+      "after": {
+        "activity_id": "fictional-1-1",
+        "date": "2025-02-08",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 249
+      },
+      "block_protocol_id": "example-block-v1"
+    },
+    {
+      "arm": "more_subthreshold",
+      "start": "2025-02-15",
+      "end": "2025-02-28",
+      "dose_definition_id": "example-fixed-power-zones-v1",
+      "dose_verified": true,
+      "recovery_comparable": true,
+      "fueling_comparable": true,
+      "no_major_disruption": true,
+      "total_min": 600,
+      "easy_min": 500,
+      "subthreshold_min": 90,
+      "before": {
+        "activity_id": "fictional-2-0",
+        "date": "2025-02-14",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 240
+      },
+      "after": {
+        "activity_id": "fictional-2-1",
+        "date": "2025-03-01",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 251
+      },
+      "block_protocol_id": "example-block-v1"
+    },
+    {
+      "arm": "more_easy",
+      "start": "2025-03-08",
+      "end": "2025-03-21",
+      "dose_definition_id": "example-fixed-power-zones-v1",
+      "dose_verified": true,
+      "recovery_comparable": true,
+      "fueling_comparable": true,
+      "no_major_disruption": true,
+      "total_min": 600,
+      "easy_min": 560,
+      "subthreshold_min": 30,
+      "before": {
+        "activity_id": "fictional-3-0",
+        "date": "2025-03-07",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 240
+      },
+      "after": {
+        "activity_id": "fictional-3-1",
+        "date": "2025-03-22",
+        "verified": true,
+        "protocol_id": "fictional-12-minute-after-controlled-work",
+        "meter": "fictional-meter",
+        "setup": "fictional-indoor-trainer",
+        "conditions": "fictional-standard-room-and-warmup",
+        "preload_kj": 700,
+        "mean_w": 242
+      },
+      "block_protocol_id": "example-block-v1"
+    }
+  ]
+}
