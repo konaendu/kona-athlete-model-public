@@ -21,7 +21,28 @@ meter, setup, warm-up and comparable conditions. Known mismatches or
 ordinary efforts withhold the fit. A provisional inverse-time two-point CP
 and W′ fit is not measured MLSS, FTP or VO₂max. Long trials can materially
 change the estimate ([protocol comparison](https://pubmed.ncbi.nlm.nih.gov/29203319/)).
-Keep any existing longer, comparable effort independent of the fit.
+### Check the extrapolation without refitting
+
+Optionally include `longer_effort` inside a manual test profile. Supply fresh,
+marked 12–20-minute mean power in watts, duration in seconds, date,
+`trace_verified_max` evidence, the same `context_id` as both short efforts,
+and a distinct `activity_id` for all three. The longer effort must be on a
+later day. Choose the expected duration and eligible effort before seeing its
+result; the program cannot verify freshness, maximal intent, data provenance,
+or whether a test was picked after the fact. The 12–20-minute band limits
+this diagnostic's scope, not a claim of physiological validity.
+
+The report prints the watts implied by the unchanged short fit (CP + W′/t),
+the observed mean, and observed minus fitted watts. It withholds the check
+when the short efforts lack matched trace evidence, identities are absent or
+reused, or context/order do not match. It does not add the longer effort to
+the fit, score the frozen 20-minute replay, certify a threshold, or establish
+a training response. The fictional 15-minute example predicts 288 W and
+observes 279 W (−9 W); this tests the sign and the arithmetic, not accuracy.
+
+```sh
+python cycling_decision.py examples/cycling-longer-fictional.json --coach-view
+```
 
 ## Compare two choices, not two arbitrary weeks
 

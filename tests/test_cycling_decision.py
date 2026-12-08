@@ -9,6 +9,9 @@ from cycling_decision import build_report, design_revision, test_profile
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "cycling-blocks-fictional.json"
 
 
+LONGER = EXAMPLE.with_name("cycling-longer-fictional.json")
+
+
 class CyclingDecisionTests(unittest.TestCase):
     def setUp(self):
         self.case = json.loads(EXAMPLE.read_text())
@@ -98,3 +101,45 @@ class CyclingDecisionTests(unittest.TestCase):
         self.case["blocks"][1]["before"]["activity_id"] = self.case["blocks"][0]["after"]["activity_id"]
         with self.assertRaisesRegex(ValueError, "Reused benchmark"):
             self.report()
+
+    def test_independent_longer_effort_compares_without_refit(self):
+        case = json.loads(LONGER.read_text())
+        profile = build_report(case)["cycling_test"]
+        self.assertEqual(profile["longer_effort_check"], {
+            "status": "single_longer_effort_checked", "duration_seconds": 900,
+            "predicted_w": 288.0, "observed_w": 279,
+            "observed_minus_predicted_w": -9.0, "validated": False})
+        del case["test"]["longer_effort"]
+        original = build_report(case)["cycling_test"]
+        self.assertEqual(profile["short_curve"], original["short_curve"])
+        self.assertEqual(original["longer_effort_check"]["status"], "not_supplied")
+        self.assertEqual(profile["short_curve"]["cp_w"], 270)
+
+    def test_longer_effort_guardrails(self):
+        for mutation, reason in (
+            ({"evidence": "ordinary"}, "longer_effort_not_verified_maximal"),
+            ({"activity_id": "fictional-6"}, "need_three_distinct_activity_ids"),
+            ({"date": "2025-01-07"}, "longer_effort_not_later_and_context_matched"),
+            ({"context_id": "different"}, "longer_effort_not_later_and_context_matched"),
+        ):
+            with self.subTest(mutation=mutation):
+                test = json.loads(LONGER.read_text())["test"]
+                test["longer_effort"].update(mutation)
+                self.assertEqual(test_profile(test)["longer_effort_check"],
+                                 {"status": "withheld", "reason": reason})
+        test = json.loads(LONGER.read_text())["test"]
+        del test["efforts"]["p3"]["activity_id"]
+        self.assertEqual(test_profile(test)["longer_effort_check"]["reason"],
+                         "need_three_distinct_activity_ids")
+        test["efforts"]["p3"]["evidence"] = "reported"
+        self.assertEqual(test_profile(test)["longer_effort_check"]["reason"],
+                         "need_a_matched_verified_short_pair")
+
+    def test_invalid_longer_effort_units_and_placement(self):
+        case = json.loads(LONGER.read_text())
+        case["test"]["longer_effort"]["duration_seconds"] = 15
+        with self.assertRaisesRegex(ValueError, "duration"):
+            build_report(case)
+        case["longer_effort"] = case["test"].pop("longer_effort")
+        with self.assertRaisesRegex(ValueError, "inside the manual"):
+            build_report(case)

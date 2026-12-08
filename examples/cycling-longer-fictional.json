@@ -1,0 +1,21 @@
+{
+  "test": {
+    "kind": "kona_cycling_test_v1",
+    "mass_kg": 72,
+    "efforts": {
+      "p3": {
+        "mean_w": 360, "date": "2025-01-04", "evidence": "trace_verified_max",
+        "context_id": "fictional-same-fresh-test-context", "activity_id": "fictional-3"
+      },
+      "p6": {
+        "mean_w": 315, "date": "2025-01-07", "evidence": "trace_verified_max",
+        "context_id": "fictional-same-fresh-test-context", "activity_id": "fictional-6"
+      }
+    },
+    "longer_effort": {
+      "mean_w": 279, "duration_seconds": 900, "date": "2025-01-10",
+      "evidence": "trace_verified_max", "context_id": "fictional-same-fresh-test-context",
+      "activity_id": "fictional-15"
+    }
+  }
+}

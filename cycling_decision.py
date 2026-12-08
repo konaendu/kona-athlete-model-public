@@ -71,6 +71,33 @@ def analyzer_input(session):
     }
 
 
+def longer_effort_check(record, efforts, curve):
+    """Compare a later fresh effort with the unchanged two-point fit."""
+    if record is None:
+        return {"status": "not_supplied"}
+    record = obj(record, "longer effort")
+    watts = number(record.get("mean_w"), "longer effort mean watts", 50, 1500)
+    seconds = number(record.get("duration_seconds"), "longer effort duration", 720, 1200)
+    when = day(record.get("date"), "longer effort date").isoformat()
+    uid = token(record.get("activity_id"), "longer effort activity ID")
+    context = token(record.get("context_id"), "longer effort context")
+    if curve["status"] != "provisional_matched_pair":
+        return {"status": "withheld", "reason": "need_a_matched_verified_short_pair"}
+    if record.get("evidence") != "trace_verified_max":
+        return {"status": "withheld", "reason": "longer_effort_not_verified_maximal"}
+    a, b = efforts["p3"], efforts["p6"]
+    short_ids = {a.get("activity_id"), b.get("activity_id")}
+    if None in short_ids or len(short_ids) != 2 or uid in short_ids:
+        return {"status": "withheld", "reason": "need_three_distinct_activity_ids"}
+    if context != a["context_id"] or when <= max(a["date"], b["date"]):
+        return {"status": "withheld", "reason": "longer_effort_not_later_and_context_matched"}
+    predicted = curve["cp_w"] + curve["w_prime_j"] / seconds
+    return {"status": "single_longer_effort_checked", "duration_seconds": seconds,
+            "predicted_w": round(predicted, 2), "observed_w": watts,
+            "observed_minus_predicted_w": round(watts - predicted, 2),
+            "validated": False}
+
+
 def test_profile(data):
     data = obj(data, "cycling test")
     if data.get("kind") == "kona_studio_session":
@@ -125,6 +152,8 @@ def test_profile(data):
                    else token(record["context_id"], "effort context"))
         efforts[k] = {"mean_w": number(record.get("mean_w"), k, 50, 1500),
                       "evidence": label, "date": test_day, "context_id": context}
+        if record.get("activity_id") is not None:
+            efforts[k]["activity_id"] = token(record["activity_id"], "short-effort activity ID")
     curve = {"status": "withheld", "reason": "need_both_short_efforts"}
     if len(efforts) == 2:
         a, b = efforts["p3"], efforts["p6"]
@@ -145,7 +174,9 @@ def test_profile(data):
             curve = {"status": "illustrative_unverified_pair", "cp_w": cp, "w_prime_j": w_prime}
     return {"source": source, "mass_kg": mass, "session_date": data.get("session_date"),
             "ftp_reference_w": ftp, "ramp": ramp, "ramp_evidence": ramp_status,
-            "efforts": efforts, "short_curve": curve, "vo2max": "not_estimated_here",
+            "efforts": efforts, "short_curve": curve,
+            "longer_effort_check": longer_effort_check(data.get("longer_effort"), efforts, curve),
+            "vo2max": "not_estimated_here",
             "limiter": "not_identified_from_fresh_test_alone"}
 
 
@@ -282,12 +313,21 @@ def build_report(payload, *, expected_design_revision=None):
         raise ValueError("Block data requires a frozen comparison design.")
     if profile is None and comparison is None:
         raise ValueError("Supply test evidence, a comparison design, or both.")
+    if "longer_effort" in payload:
+        raise ValueError("Supply longer effort inside the manual test profile.")
     if profile and profile["source"] == "analyzer_demo" and comparison:
         raise ValueError("Keep the analyzer demo separate from block evidence.")
+    if comparison:
+        next_check = ("Record the same late-effort benchmark before and after both "
+                      "time-matched choices; verify actual dose and recovery.")
+    elif profile["longer_effort_check"]["status"] == "single_longer_effort_checked":
+        next_check = ("Keep the short-effort fit unchanged and check another independent, "
+                      "comparable longer effort when available.")
+    else:
+        next_check = ("Verify the short-effort dates, activity IDs and test setup before "
+                      "checking an existing comparable longer effort.")
     return {"cycling_test": profile, "block_review": comparison,
-            "next_check": ("Record the same late-effort benchmark before and after both "
-                           "time-matched choices; verify actual dose and recovery. "
-                           "No automatic plan changes.")}
+            "next_check": next_check + " No automatic plan changes."}
 
 
 def coach_summary(report):
@@ -306,6 +346,14 @@ def coach_summary(report):
                          "This two-point estimate is not a measured threshold.")
         else:
             lines.append("Short-effort fit withheld: " + short["reason"].replace("_", " ") + ".")
+        check = profile["longer_effort_check"]
+        if check["status"] == "single_longer_effort_checked":
+            lines.append(f"Independent {check['duration_seconds'] / 60:g}-min comparison: "
+                         f"{check['observed_w']:g} W observed vs {check['predicted_w']:g} W fitted "
+                         f"({check['observed_minus_predicted_w']:+g} W observed minus fitted). "
+                         "One comparison does not validate the curve.")
+        elif check["status"] == "withheld":
+            lines.append("Longer check withheld: " + check["reason"].replace("_", " ") + ".")
         lines.append("A fresh test does not identify a durability limiter on its own.")
     if blocks:
         lines.append(f"Comparison: {blocks['status'].replace('_', ' ')}.")
