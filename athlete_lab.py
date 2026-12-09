@@ -4,6 +4,7 @@ import math
 
 from cycling_decision import number, obj, token
 from goal_limiters import LIMITERS
+from training_choices import fictional_choices, validated, render_review, render_choice, token as coaching_text
 
 METRICS = (
     ("ftp_w", "FTP", "W", 50, 800),
@@ -79,7 +80,7 @@ def plan(path, athlete, event):
     phases = path.get("seasons")
     if not isinstance(phases,list) or len(phases)!=3:
         raise ValueError("Use three season checkpoints.")
-    notes = token(path.get("hypothesis"),"scenario hypothesis")
+    notes = coaching_text(path.get("hypothesis"),"scenario hypothesis",long=True)
     output = []
     for s in phases:
         s = obj(s,"season")
@@ -100,7 +101,7 @@ def plan(path, athlete, event):
         splits = race_splits(state,athlete,event) if not flags else None
         output.append(dict(hours=actual,total=total,limit=limit,hard=hard,max_hard=max_hard,flags=flags,
                            state=state if not flags else {k:None for k in state},splits=splits,
-                           retest=token(s.get("retest"),"planned retest")))
+                           retest=coaching_text(s.get("retest"),"planned retest",long=True)))
     return dict(name=name,hypothesis=notes,seasons=output)
 
 
@@ -127,21 +128,19 @@ def make_fictional():
                                      dict(km=bk*.2,grade=.02,headwind_mps=1),
                                      dict(km=bk*.2,grade=-.02,headwind_mps=-1)]))
         routes=[]
-        descriptors=[
-            ("Keep the week steady","Establish completion and reproducible baselines before changing the dose."),
-            ("More easy time opens up","Explore extra aerobic time from season two; keep the number of hard days fixed."),
-            ("Swap time for quality","Test one quality-focused swap without growing total hours; check recovery and the other sports."),
-        ]
-        for j,(label,hypothesis) in enumerate(descriptors):
+        review=fictional_choices(idx)
+        for j,route in enumerate(review["routes"]):
+            label,hypothesis=route["name"],route["why"]
             snapshots=[]
             for k in (1,2,3):
-                add = ([0,0,0],[0,1.5,2.5],[0,0,0])[j][k-1]
+                adds_volume = (idx,j) in {(1,2),(2,2),(4,1)}
+                add = (0,1.5,2.5)[k-1] if adds_volume else 0
                 total = cap - .5 + add
                 # Deliberate tradeoff, never an inferred benefit from the hours.
                 swim = round(total * (.20 if idx==0 else .18),1)
-                run = round(total * (.28 if j!=2 else .25),1)
+                run = round(total * .28,1)
                 bike = round(total-swim-run,1)
-                hard = 2 if j==2 else 1
+                hard = route["hard_days"]
                 max_hard = 1 if idx in (0,3) else 2
                 # Independent illustrative checkpoints, not a trained response model.
                 # Preserve missing VLamax; include plateau and a higher VLamax example.
@@ -156,10 +155,10 @@ def make_fictional():
                                       hypothetical=dict(ftp_w=round(f+factor*change,1),vo2=round(v+factor*dq,1),
                                                         vlamax=None if l is None else round(l+d_l,2),
                                                         swim_s100=pace_sw,run_skm=pace_ru),
-                                      retest=("Repeat same FTP and controlled swim/run pace tests."
-                                              if j!=1 else "Check actual easy volume and late-effort power after the same preload.")))
+                                      retest=route["retest"]))
             routes.append(dict(name=label,hypothesis=hypothesis,seasons=snapshots))
         a["scenarios"]=routes
+        a["coaching_review"]=review
         roster.append(a)
     return dict(kind="kona_unified_athletes_v1",athletes=roster)
 
@@ -196,6 +195,7 @@ def prepare(payload):
                              course=(event["swim_km"],race0["bike_km"],event["run_km"]),
                              note=token(a.get("case_note"),"case note"),limiters=limiters,
                              start=start,race0=race0,cda=a["cda"],fraction=a["bike_fraction"],
+                             coaching=validated(a.get("coaching_review"),len(scenario)),
                              plans=[plan(x,a,event) for x in scenario]))
     return athletes
 
@@ -244,32 +244,45 @@ def render_unified(payload, *, fiction=False):
             total=[a["race0"]["total"]]+[(s["splits"] or {}).get("total") for s in seasons]
             graph+=trend("Conditional total race time","h:mm:ss",
                          [v/60 if v is not None else None for v in total])
-            lines=[]
+            lines=[]; split_rows=[]
             for k,s in enumerate(seasons,1):
                 display=" · ".join(f"{v:g} h {key}" for key,v in s["hours"].items())
                 why=", ".join(s["flags"]) if s["flags"] else "Within entered limits"
-                phases = [a["race0"]]+[n["splits"] for n in seasons]
-                times = phases[k] or {}
-                dt=" / ".join(pretty_time(times.get(key)) for key in SPORTS)
+                times=s["splits"] or {}
+                fields="".join(f'<td>{pretty_time(times.get(key))}</td>' for key in (*SPORTS,"total"))
+                split_rows.append(f"<tr><th>Season {k}</th>{fields}</tr>")
                 lines.append(f'<tr><th>Season {k}</th><td>{display}<br><strong>{s["total"]:g} '
                              f'of {s["limit"]:g} h/wk · {s["hard"]}/{s["max_hard"]} hard days</strong><br>{why}</td>'
-                             f'<td>{dt}<br>Total {pretty_time(times.get("total"))}</td><td>{esc(s["retest"])}</td></tr>')
+                             f'<td>{esc(s["retest"])}</td></tr>')
             t0=a["race0"]
             seed=" / ".join(pretty_time(t0.get(x)) for x in SPORTS)
+            decision = render_choice(a["coaching"]["routes"][j]) if a["coaching"] else ""
+            summary = (f'<h2>{esc(path["name"])}</h2><p>{esc(path["hypothesis"])}</p>'
+                       if not a["coaching"] else "")
+            first_season=seasons[0]
+            budget_note = ("This route is currently blocked by: " + ", ".join(first_season["flags"])
+                           if first_season["flags"] else
+                           "Fits the first modeled season’s entered limits. This is not a clearance to add load.")
             peak=max(s["total"] for s in seasons)
             hardpeak=max(s["hard"] for s in seasons)
             result.append(f"""
 <div data-lab-plan="{j}" data-weekly-peak="{peak:g}" data-hard-peak="{hardpeak:g}" {"hidden" if j else ""}>
-<section class="panel decision"><p class="kicker">Scenario under review</p><h2>{esc(path["name"])}</h2>
-<p>{esc(path["hypothesis"])}</p><p data-lab-time-warning class="no" hidden></p></section>
+{decision}
+<section class="panel decision">{summary}<p><strong>Practical check:</strong> {esc(budget_note)}</p>
+<p data-lab-time-warning class="no" hidden></p></section>
 <div data-lab-results>
-<div class="grid">{graph}</div>
-<section class="panel"><h2>Training hours and race splits by season</h2>
-<p>Start (swim / bike / run): <strong>{seed}</strong>; total {pretty_time(t0.get("total"))}
-including {pretty_time(t0["transitions"])} transitions.</p>
+<section class="panel"><h2>Training hours and season checkpoints</h2>
+<p>The first review is the athlete's response to the selected stimulus. Change one lever, then check what happened.</p>
 <div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
-<th>Conditional splits (swim / bike / run)</th><th>What to check</th></tr></thead>
+<th>What to check</th></tr></thead>
 <tbody>{"".join(lines)}</tbody></table></div></section>
+<details class="panel"><summary>Optional: hypothetical fitness and race-time illustration</summary>
+<p>Starting conditional race split (swim / bike / run): <strong>{seed}</strong>; total {pretty_time(t0.get("total"))}
+including {pretty_time(t0["transitions"])} transitions.</p>
+<p>Future changes in the charts are entered assumptions, not outputs of the training choice.</p>
+<div class="grid">{graph}</div>
+<div class="table"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
+<tbody>{"".join(split_rows)}</tbody></table></div></details>
 </div></div>""")
         intro_details="".join(f'<li><strong>{esc(LIMITERS[k][0])}:</strong> {esc(LIMITERS[k][2])}</li>'
                               for k in a["limiters"])
@@ -279,7 +292,8 @@ including {pretty_time(t0["transitions"])} transitions.</p>
 <h2>{esc(a["name"])}</h2><p>{esc(a["note"])}</p>
 <p><strong>Hypotheses:</strong> {esc(intro)}. <strong>Course:</strong>
 {a["course"][0]:g} km swim / {a["course"][1]:g} km bike / {a["course"][2]:g} km run.</p>
-<details><summary>How to check these hypotheses</summary><ul>{intro_details}</ul></details></section>
+<details><summary>Other useful checks</summary><ul>{intro_details}</ul></details></section>
+{render_review(a["coaching"],fiction=fiction)}
 <section class="controls"><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
 <label>Weekly hours available (optional cap)
 <input type="number" min="0" max="36" step="0.5" placeholder="Use scenario limits" data-lab-hours></label>
@@ -289,12 +303,20 @@ including {pretty_time(t0["transitions"])} transitions.</p>
 {"".join(result)}</div>""")
     return f"""
 <div data-athlete-lab><section class="panel"><p class="kicker">Unified athlete lab · {len(athletes)} profiles</p>
-<h2>Pick an athlete. Compare a path.</h2>
+<h2>What should this athlete train next?</h2>
 <label>Starting profile <select data-lab-athlete>{options}</select></label>
-<p><strong>Dashed lines:</strong> editable hypothetical checkpoints entered in the local scenario JSON,
-not predicted improvements. Missing scientific evidence stays blank. Lower VLamax is not automatically better.</p>
+<p>Start with the limiter, then compare a training stimulus, what it costs, and the test that would change the decision.
+The examples are coaching hypotheses, not validated prescriptions.</p>
 </section>{"".join(sections)}
-<section class="panel"><h2>What comes from physics, and what doesn’t</h2>
+<section class="panel"><h2>Training principles behind the decisions</h2>
+<p><strong>Specificity:</strong> choose the ability the event actually asks for. <strong>Recoverable overload:</strong>
+change a dose the athlete can repeat without losing other important work. <strong>Adaptation vs. readiness:</strong>
+use comparable tests after usual recovery. <strong>Individual response:</strong> group-based research suggests alternatives,
+not a rule for this athlete.</p>
+<p>Research examples: <a href="https://pubmed.ncbi.nlm.nih.gov/21812820/">interval intensity × duration</a>,
+<a href="https://pubmed.ncbi.nlm.nih.gov/24382021/">short vs. long intervals</a>, and
+<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11235642/">prior intensity and later power</a>.</p></section>
+<details class="panel"><summary>Optional: bike split assumptions and model limits</summary>
 <p>Bike time uses entered FTP × race fraction, wheel losses, slope, mass, aero and rolling resistance.
 Swim and run use separately entered race paces; total adds transitions. This is a conditional split,
 not a prediction of how well the athlete runs off the bike. Fueling, heat, drafting, fatigue carryover and pacing execution aren’t modeled.</p>
@@ -302,4 +324,4 @@ not a prediction of how well the athlete runs off the bike. Fueling, heat, draft
 we don’t convert them into watts or infer one sport’s pace from another sport’s physiology.
 See <a href="https://pubmed.ncbi.nlm.nih.gov/28121252/">Martin et al. on cycling power</a>
 and the <a href="https://github.com/konaendu/kona-athlete-model-public/blob/main/docs/data-sources.md">current data checks</a>.</p>
-</section></div>"""
+</details></div>"""
