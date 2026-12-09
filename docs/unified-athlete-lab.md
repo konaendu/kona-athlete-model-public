@@ -85,3 +85,43 @@ scenario with `name`, `stimulus`, `why`, `retest` and `switch`. If missing,
 the app does not infer athlete-specific physiology or a route. The already
 implemented hypothetical watts and race arithmetic are collapsed below the
 training decision and are not produced by it.
+
+## Validate the limiter with power before choosing a lever
+
+The unified screen keeps the fitness/race illustration visible below
+the selected route. Above it, the Power check shows matched observations,
+what was withheld, and the next test to run. The examples are synthetic.
+Use the distinct cases to test a decision, not to fit a universal rule:
+
+- If the fade changes with pacing, cooling or practiced fueling and the
+  other evidence is comparable, fix execution first. If controls are unknown,
+  repeat the test before assigning more intensity.
+- If equal-duration fresh power repeatedly sits below the athlete's own
+  comparable reference, while late power is relatively steady, a fresh
+  aerobic-power block is a hypothesis. Compare controlled long efforts and
+  shorter intervals against the same fresh test and check the cost to the
+  rest of the week. A power file alone does not establish low VO₂max.
+- If fresh power holds but late power falls on a matched, repeatable preload,
+  test durability. Keep total time fixed to examine a sustained subthreshold
+  swap versus easy time. Test **added** easy volume as a separate change,
+  not as the same comparison with a larger dose. Note bike-to-run impact.
+- If evidence is missing, incomparable, or smaller than the entered
+  worthwhile difference, don't score a preference. Retest first, including
+  a sport-specific outcome when cycling power is not the limiter.
+
+Inputs can include `power_evidence` on the corresponding athlete in a local
+`kona_unified_athletes_v1` JSON. The example generator includes a valid
+synthetic shape. The panel respects protocol, duration, meter, prior work
+and execution fields; do not replace missing controls with labels of convenience.
+Record whether a specific exercise intervention was actually completed. A
+descriptive decision gate is not a causal estimate of its benefit.
+
+The numeric season and race illustration runs each of the 15 fictional
+routes for three checkpoints, withholding infeasible/missing endpoints. It
+does not fit the route to the samples. [GoldenCheetah traces](https://huggingface.co/datasets/GoldenCheetah/opendata-test)
+help check power inputs and real missingness; matched athlete tests help
+judge an individual limiter. Neither turns a short simulation into
+multi-season adaptation data. [Steady lead-in work of equal kJ alone is not
+enough for a controlled durability comparison](https://pmc.ncbi.nlm.nih.gov/articles/PMC11235642/).
+See the [real-data audit](data-sources.md) for the failed held-out
+Train2Adapt check; don't increase simulated draw counts to imply certainty.
