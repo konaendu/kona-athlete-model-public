@@ -27,6 +27,10 @@ A rest day can change how much fitness the athlete can express this week. That i
 - **Make it a learning tool.** Start with a local three-part athlete view: (1) what we saw and why a limiter is plausible, (2) how two scenarios differ and how uncertain the comparison is, (3) what the coach chose and which later test will tell us if the approach worked. Distinguish measured points from model projections visually. Log the prediction before the block and compare it with the result afterward. Prototype the display on fictional data before showing real results.
 - **No per-athlete LLM needed for the first version.** An optional language model could later retrieve approved training literature and explain structured evidence, with citations and no ability to modify numeric estimates or training plans. Keep athlete-specific state in the numerical model and keep private inputs local or in a separately approved environment. An LLM explanation is not additional validation.
 
+## Scenario prototype on main
+
+The [local test bench](training-scenarios.md) now runs equal-time, one-block comparisons using longitudinal training and recovery exposure. Its chronological replay is conditional on completed dose; the prospective completion gate below is unchanged.
+
 ## Shipping and completion
 
 Each iteration starts from current main. Run the unit tests, stress tests and the affected command in a clean checkout. Ship one meaningful, reviewed change via a pull request with a short result and limitations. Merge only after the tests and diff check pass; never force-push or publish athlete files, real results, credentials, private notes or identifiers. Record useful negative outcomes without creating empty commits. No changes to live websites, coaching plans or external integrations.

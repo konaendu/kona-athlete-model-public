@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from cycling_decision import build_report, design_revision
+from training_scenarios import summarize, fictional
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2_000_000
@@ -73,9 +74,94 @@ def overview(review):
     return ("Mixed or unresolved", "These blocks don’t support a clear preference between the two approaches.",
             "Check whether the change is repeatable under the same protocol. Keep the next comparison and worthwhile change fixed in advance.")
 
+def render_scenarios(payload, *, demo=False):
+    r = summarize(payload)
+    tag = "Fictional history" if demo else "Local history · coach-declared provenance"
+    low, high = r["bands_pct"]
+    groups = list(dict.fromkeys(x["recovery"] for x in r["scenarios"]))
+    options = "".join(f'<option value="{i}">{html(label)}</option>' for i,label in enumerate(groups))
+    sections = []
+    leaders = []
+    for i,label in enumerate(groups):
+        cases = [x for x in r["scenarios"] if x["recovery"] == label]
+        table = []
+        values = sorted((c for c in cases if c["delta"] is not None), key=lambda c:c["delta"], reverse=True)
+        if len(values) == len(cases):
+            lead = values[0]
+            spread = lead["delta"] - values[-1]["delta"]
+            leaders.append(lead["plan"])
+            takeaway = (f'Central estimates span {spread:.1f} W across the three-band mixes. '
+                        + (f'That is below the {r["worthwhile_w"]:g} W worthwhile-change setting.'
+                           if spread < r["worthwhile_w"] else
+                           'That is large enough to investigate, not proof of a better plan.'))
+        else:
+            takeaway = "No all-plan comparison under this recovery assumption."
+        for c in cases:
+            e,t,h = c["minutes"]
+            total = e+t+h
+            if c["range_w"] is None:
+                value, band = "Withheld", html(c["reason"])
+            else:
+                lo,hi = c["range_w"]
+                value, band = (f'{c["delta"]:+.1f} W', f'{lo:+.1f} to {hi:+.1f} W')
+            table.append(f'<tr><th scope="row">{html(c["plan"])}</th><td>{e:g} / {t:g} / {h:g} min<br>'
+                         f'<small>{100*e/total:.0f}% / {100*t/total:.0f}% / {100*h/total:.0f}%</small></td>'
+                         f'<td class="value">{value}</td><td>{band}</td><td>{c["draws"]}</td></tr>')
+        sections.append(f'<div data-recovery-case="{i}" {"hidden" if i else ""}><p><strong>{cases[0]["strain_days"]:g} '
+                        f'of {r["days"]} days</strong> classified as high strain.</p><div class="table" tabindex="0">'
+                        '<table><thead><tr><th>Plan</th><th>Easy / threshold band / high</th><th>Estimated change</th>'
+                        '<th>Middle 80% of draws</th><th>Draws</th></tr></thead><tbody>'+"".join(table)+
+                        '</tbody></table></div><p>'+html(takeaway)+'</p></div>')
+    replay = "No comparable holdouts yet."
+    if r["checked"]:
+        vals = " vs ".join(f"{v:.1f} W" for v in r["mae"])
+        replay = f"{vals} average absolute error: model vs no change vs recent mean change."
+    rows = []
+    for b in reversed(r["history"]):
+        mins = " / ".join(f"{m:g}" for m in b["minutes"])
+        value = "Withheld" if b["change"] is None else f'{b["change"]:+.1f} W'
+        rows.append(f'<tr><td>{b["end"]}</td><td>{mins}</td><td>{b["strain"]:g}</td><td>{value}</td>'
+                    f'<td>{html(b["flag"] or "Included")}</td></tr>')
+    checks = ("The replay cleared both simple baselines. That is not prospective validation or proof of a better plan."
+              if r["passes"] else "No evidence strong enough to use this model to compare plans yet.")
+    sensitivity = ("The plan with the highest central estimate changes across recovery assumptions."
+                   if len(set(leaders)) > 1 else
+                   "A stable ordering in these scenarios still does not establish an individual treatment effect.")
+    return f"""
+<section class="panel decision signal"><p class="kicker">{tag} · Next-block simulator</p>
+<h2>{r["days"]}-day projection: {html(r["metric"])}</h2>
+<p>Starting point: <strong>{r["anchor_w"]:g} W</strong> on {r["anchor_date"]}.
+Same scheduled cycling minutes across all plans. Estimates assume the dose is completed.</p></section>
+<section class="panel" data-recovery-view><h2>Compare training mixes</h2>
+<p><label>Recovery assumption <select data-recovery-choice>{options}</select></label></p>
+{"".join(sections)}
+<p class="muted">Bands relative to the recorded threshold reference: easy below {low:g}%, threshold-focused
+{low:g}–under {high:g}%, high at or above {high:g}%. These cutoffs define the inputs, not recommended intensities.</p>
+<p><strong>{sensitivity}</strong></p>
+<p class="muted">Draws express model sensitivity, not a chance of success. A run reuses the same draw setup across plans.</p></section>
+<div class="grid"><section class="panel"><h2>What the history supports</h2>
+<p><strong>{r["eligible"]} of {len(r["history"])}</strong> blocks met the input checks.
+<strong>{r["checked"]}</strong> chronological comparisons; {r["skipped"]} outside the training history at that point.</p>
+<p>{replay}</p><p>{checks}</p><p><strong>Probability of correctness: not calibrated.</strong>
+Historical replay uses what was actually completed, not what the coach knew before the block.</p></section>
+<section class="panel"><h2>Coach’s next check</h2>
+<p>Use {r["worthwhile_w"]:g} W as this bundle’s predeclared worthwhile change. Before choosing a plan,
+repeat the same late-effort benchmark and log completed dose, recovery and confounders.</p>
+<p>Keep VO₂max and VLamax alongside this forecast as separate, labeled test evidence. Neither metric is
+inferred or optimized here, and the model does not identify the athlete’s limiter or prescribe a plan.</p></section></div>
+<section class="panel"><details><summary>Inspect completed training history ({len(rows)} blocks)</summary>
+<div class="table" tabindex="0"><table><thead><tr><th>Block ending</th><th>Easy / threshold / high (min)</th>
+<th>High-strain days</th><th>Power change</th><th>Evidence</th></tr></thead>
+<tbody>{"".join(rows)}</tbody></table></div></details></section>"""
+
+
 def render_report(payload, revision=None, fictional=False):
     if not isinstance(payload, dict):
         raise ValueError("Choose an analyzer session or a cycling evidence JSON object.")
+    if payload.get("kind") == "kona_cycling_scenarios_v1":
+        if revision:
+            raise ValueError("The design digest is for matched-block reviews, not scenario history.")
+        return render_scenarios(payload)
     if payload.get("kind") in ("kona_studio_session", "kona_cycling_test_v1"):
         payload = {"test": payload}
     result = build_report(payload, expected_design_revision=revision)
@@ -172,14 +258,15 @@ def dashboard_page(offline=False):
     demos = dict(zip(DEMOS, (case, mixed, thin)))
     buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
                       for key, label in DEMOS.items())
-    views = "".join(f'<div id="{key}" {"hidden" if key!="signal" else ""}>'
+    buttons = '<button type="button" data-demo="scenarios" aria-pressed="true">Training scenarios</button>' + buttons.replace('aria-pressed="true"', 'aria-pressed="false"')
+    views = '<div id="scenarios">' + render_scenarios(fictional(), demo=True) + '</div>' + "".join(f'<div id="{key}" hidden>'
                     + render_report(item, revision, fictional=True) + '</div>' for key, item in demos.items())
-    controls = ('<p>This file runs the three demos offline. To load your own JSON, launch '
+    controls = ('<p>This file runs the demos offline. To load your own JSON, launch '
                 '<code>python3 coach_dashboard.py</code> from the project folder.</p>' if offline else
                 '<label class="file">JSON export <input id="file" type="file" accept=".json,application/json"></label>'
                 '<label>Saved design digest (optional) <input id="digest" type="text" maxlength="64"></label>'
                 '<button id="load" type="button">Review local file</button>'
-                '<p>Accepts Cycling Analyzer Download JSON or Kona cycling evidence JSON. Processing stays on this computer.</p>')
+                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence JSON, or Kona scenario history JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
 <style>{STYLE}</style></head><body><main>
@@ -189,7 +276,12 @@ def dashboard_page(offline=False):
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["signal","mixed","thin","imported"];
+const keys = ["scenarios","signal","mixed","thin","imported"];
+document.addEventListener("change", e => {{
+  if (!e.target.matches("[data-recovery-choice]")) return;
+  const view = e.target.closest("[data-recovery-view]");
+  view.querySelectorAll("[data-recovery-case]").forEach(n => n.hidden = n.dataset.recoveryCase !== e.target.value);
+}});
 function show(key) {{
   keys.forEach(k => document.getElementById(k).hidden = k !== key);
   document.querySelectorAll("button[data-demo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.demo === key));
@@ -214,7 +306,7 @@ if (load) load.onclick = async () => {{
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";
-    show("signal");
+    show("scenarios");
     status.textContent = "Import not loaded. " + error.message;
   }} finally {{ load.disabled = false; }}
 }};
