@@ -21,6 +21,18 @@ meter, setup, warm-up and comparable conditions. Known mismatches or
 ordinary efforts withhold the fit. A provisional inverse-time two-point CP
 and W′ fit is not measured MLSS, FTP or VO₂max. Long trials can materially
 change the estimate ([protocol comparison](https://pubmed.ncbi.nlm.nih.gov/29203319/)).
+### Review the ramp record before using it
+
+The report now checks the declared fixed-step ramp record. Supply the date,
+protocol ID, actual starting watts, step watts, stage duration, and last fully
+completed watts. If you also record an attempted stage, include both its watts
+and elapsed seconds. Leave unknown fields blank rather than filling in a
+Zwift or analyzer default. The check flags off-grid stages, an attempt that
+skips a stage, and conflicts between elapsed time and completed status.
+Missing and inconsistent records remain visible. A consistent record is not
+an independently verified trace: the report retains your original evidence
+label and does not produce VO₂max or a training decision from the ramp.
+
 ### Check the extrapolation without refitting
 
 Optionally include `longer_effort` inside a manual test profile. Supply fresh,
