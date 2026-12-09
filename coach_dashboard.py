@@ -8,6 +8,7 @@ from pathlib import Path
 
 from cycling_decision import build_report, design_revision
 from training_scenarios import summarize, fictional, fictional_state
+from goal_limiters import assess, demo_goal, LIMITERS
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2_000_000
@@ -74,6 +75,52 @@ def overview(review):
     return ("Mixed or unresolved", "These blocks don’t support a clear preference between the two approaches.",
             "Check whether the change is repeatable under the same protocol. Keep the next comparison and worthwhile change fixed in advance.")
 
+CAPS = {"weekly_minutes":"cycling time in busiest week",
+        "longest_session_minutes":"longest ride", "hard_sessions_per_week":"hard sessions per week"}
+
+def render_goal(goal, outcomes=None, *, demo=False):
+    g = assess(goal)
+    evidence = ""
+    for key, clue in g["hypotheses"]:
+        name, mechanism, check = LIMITERS[key]
+        evidence += f'<h3>{html(name)}</h3><p>{html(clue)} <strong>Not confirmed.</strong> {html(check)}</p>'
+    caps = "; ".join(f"{CAPS[k]}: {v:g}" + (" min" if "min" in k else "") for k,v in g["caps"].items())
+    rows = []
+    candidates = outcomes or []
+    for route in g["routes"]:
+        why = ", ".join(CAPS[k] for k in route["reasons"])
+        if why:
+            flag = f'<strong class="no">Doesn’t fit:</strong> {html(why)}'
+        else:
+            flag = "Within the entered limits; not a safety clearance"
+        matches = [c for c in candidates if c["plan"] == route["scenario_plan"] and c["delta"] is not None]
+        if why:
+            effect = "Not actionable under these limits"
+        elif matches:
+            effect = f'Broad reference: {html(route["scenario_plan"])}. ' + "; ".join(
+                f'{html(c["recovery"])} {c["delta"]:+.1f} W' for c in matches)
+        else:
+            effect = "Not scored by the current model"
+        rows.append(f'<tr><th>{html(route["name"])}</th><td>{html(route["objective"])}</td>'
+                    f'<td>{flag}</td><td>{effect}</td><td>{html(route["check"])}</td></tr>')
+    catalog = "".join(f'<h3>{html(v[0])}</h3><p>{html(v[1])} <strong>Check:</strong> {html(v[2])}</p>'
+                      for v in LIMITERS.values())
+    return f"""
+<section class="panel decision"><p class="kicker">{"Fictional athlete" if demo else "Coach-entered goal review"}
+· Race demands and limiters</p><h2>{html(g["event"])}</h2><p>{html(g["demand"])}</p>
+<p><strong>Weekly limits:</strong> {html(caps)}.</p></section>
+<section class="panel"><h2>What might be holding this athlete back?</h2>{evidence}
+<p class="muted">These are hypotheses selected by the coach. A power or metabolic profile alone does not identify
+a tissue, organ or cellular cause.</p></section>
+<section class="panel"><h2>Which routes fit the athlete’s life?</h2>
+<p>Numerical changes below, when available, refer to the target field test, not FTP or direct physiological adaptation.
+The linked “threshold-heavy” and “polarized” scenarios represent broad training mixes, not exact subthreshold/VO₂ prescriptions.</p>
+<div class="table" tabindex="0"><table><thead><tr><th>Route</th><th>Why test it</th><th>Constraint check</th>
+<th>Modeled test change</th><th>How to tell if it helped</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>
+<p class="muted">Added volume is outside the current equal-time model. Add time only as a separate, feasible experiment.</p></section>
+<section class="panel"><details><summary>Full coaching checklist · {len(LIMITERS)} plausible limiters</summary>{catalog}</details></section>"""
+
+
 def render_scenarios(payload, *, demo=False):
     r = summarize(payload)
     tag = "Fictional history" if demo else "Local history · coach-declared provenance"
@@ -122,6 +169,11 @@ def render_scenarios(payload, *, demo=False):
             table.append(f'<tr><th scope="row">{html(c["plan"])}{split}</th><td>{e:g} / {t:g} / {h:g} min<br>'
                          f'<small>{100*e/total:.0f}% / {100*t/total:.0f}% / {100*h/total:.0f}%</small></td>'
                          f'<td class="value">{value}</td><td>{band}</td><td>{c["draws"]}</td></tr>')
+        warning = (
+            '<p class="no"><strong>Readiness warning:</strong> A negative result means lower test power '
+            'under these assumptions. It could be temporary fatigue or lower readiness. '
+            'Only a repeat under matched conditions after usual recovery can help separate that from lost fitness.</p>'
+            if any(c["delta"] is not None and c["delta"] < 0 for c in cases) else "")
         sections.append(f'<div data-recovery-case="{i}" {"hidden" if i else ""}><p><strong>{cases[0]["strain_days"]:g} '
                         f'of {r["days"]} days</strong> classified as high strain.'
                         + (f' Starting HRV: {cases[0]["hrv_ratio"]:.2f}× own baseline (scenario).'
@@ -129,7 +181,7 @@ def render_scenarios(payload, *, demo=False):
                         + '</p><div class="table" tabindex="0">'
                         '<table><thead><tr><th>Plan</th><th>Easy / threshold band / high</th><th>Estimated change</th>'
                         '<th>Middle 80% of draws</th><th>Draws</th></tr></thead><tbody>'+"".join(table)+
-                        '</tbody></table></div><p>'+html(takeaway)+'</p></div>')
+                        '</tbody></table></div><p>'+html(takeaway)+'</p>'+warning+'</div>')
     replay = "No comparable holdouts yet."
     if r["checked"]:
         vals = " vs ".join(f"{v:.1f} W" for v in r["mae"])
@@ -148,10 +200,15 @@ def render_scenarios(payload, *, demo=False):
     sensitivity = ("The plan with the highest central estimate changes across recovery assumptions."
                    if len(set(leaders)) > 1 else
                    "A stable ordering in these scenarios still does not establish an individual treatment effect.")
+    start = (f'{r["anchor_w"]:.1f} W average across {r["anchor_count"]} comparable tests '
+             f'(sample spread: {r["anchor_sd"]:.1f} W SD)' if r["anchor_count"] > 1 else
+             f'{r["anchor_w"]:g} W from one test')
+    goal_review = (render_goal(payload["goal_review"],r["scenarios"],demo=bool(demo))
+                   if "goal_review" in payload else "")
     return f"""
 <section class="panel decision signal"><p class="kicker">{tag} · Next-block simulator</p>
 <h2>{r["days"]}-day projection: {html(r["metric"])}</h2>
-<p>Starting point: <strong>{r["anchor_w"]:g} W</strong> on {r["anchor_date"]}.
+<p>Starting point: <strong>{start}</strong>, latest test {r["anchor_date"]}. This is test power, not an FTP estimate.
 Same scheduled cycling minutes across all plans. Estimates assume the dose is completed.</p>{state_card}</section>
 <section class="panel" data-recovery-view><h2>Compare training mixes</h2>
 <p><label>Recovery assumption <select data-recovery-choice>{options}</select></label></p>
@@ -172,12 +229,14 @@ repeat the same late-effort benchmark and log completed dose, recovery and confo
 <section class="panel"><details><summary>Inspect completed training history ({len(rows)} blocks)</summary>
 <div class="table" tabindex="0"><table><thead><tr><th>Block ending</th><th>Easy / threshold / high (min)</th>
 <th>High-strain days</th><th>Power change</th><th>Evidence</th></tr></thead>
-<tbody>{"".join(rows)}</tbody></table></div></details></section>"""
+<tbody>{"".join(rows)}</tbody></table></div></details></section>{goal_review}"""
 
 
 def render_report(payload, revision=None, fictional=False):
     if not isinstance(payload, dict):
         raise ValueError("Choose an analyzer session or a cycling evidence JSON object.")
+    if payload.get("kind") == "kona_goal_review_v1":
+        return render_goal(payload)
     if payload.get("kind") == "kona_cycling_scenarios_v1":
         if revision:
             raise ValueError("The design digest is for matched-block reviews, not scenario history.")
@@ -278,15 +337,19 @@ def dashboard_page(offline=False):
     demos = dict(zip(DEMOS, (case, mixed, thin)))
     buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
                       for key, label in DEMOS.items())
-    buttons = '<button type="button" data-demo="scenarios" aria-pressed="true">Training scenarios</button>' + buttons.replace('aria-pressed="true"', 'aria-pressed="false"')
+    buttons = ('<button type="button" data-demo="goal" aria-pressed="true">Goal &amp; limiters</button>'
+               '<button type="button" data-demo="scenarios" aria-pressed="false">Training scenarios</button>'
+               + buttons.replace('aria-pressed="true"', 'aria-pressed="false"'))
     variants = {"profile-a": ("Profile A · lower VO₂max / lower VLamax", "aerobic-ceiling"),
                 "profile-b": ("Profile B · higher VLamax", "higher-vlamax")}
     profiles = "".join(f'<button type="button" data-demo="{key}" aria-pressed="false">{title}</button>'
                        for key,(title,_) in variants.items())
     marker = '</button>'
-    i = buttons.index(marker) + len(marker)
+    i = buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)
     buttons = buttons[:i] + profiles + buttons[i:]
-    views = '<div id="scenarios">' + render_scenarios(fictional(), demo=True) + '</div>'
+    fixture = fictional()
+    views = '<div id="goal">' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
+    views += '<div id="scenarios" hidden>' + render_scenarios(fixture, demo=True) + '</div>'
     views += "".join(f'<div id="{key}" hidden>{render_scenarios(fictional_state(mode),demo=title)}</div>'
                      for key,(title,mode) in variants.items())
     views += "".join(f'<div id="{key}" hidden>'
@@ -296,7 +359,7 @@ def dashboard_page(offline=False):
                 '<label class="file">JSON export <input id="file" type="file" accept=".json,application/json"></label>'
                 '<label>Saved design digest (optional) <input id="digest" type="text" maxlength="64"></label>'
                 '<button id="load" type="button">Review local file</button>'
-                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence JSON, or Kona scenario history JSON. Processing stays on this computer.</p>')
+                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, or goal-review JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
 <style>{STYLE}</style></head><body><main>
@@ -306,7 +369,7 @@ def dashboard_page(offline=False):
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 document.addEventListener("change", e => {{
   if (!e.target.matches("[data-recovery-choice]")) return;
   const view = e.target.closest("[data-recovery-view]");
@@ -336,7 +399,7 @@ if (load) load.onclick = async () => {{
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";
-    show("scenarios");
+    show("goal");
     status.textContent = "Import not loaded. " + error.message;
   }} finally {{ load.disabled = false; }}
 }};
