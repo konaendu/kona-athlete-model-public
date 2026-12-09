@@ -11,9 +11,14 @@ class TrainingChoicesTests(unittest.TestCase):
         self.assertEqual(len({r["name"] for a in out for r in a["coaching"]["routes"]}),15)
         page=render_unified(cases,fiction=True)
         self.assertLess(page.index("Likely limiter:"),page.index("Change the stimulus:"))
-        self.assertLess(page.index("Change the stimulus:"),page.index("Optional: hypothetical fitness"))
+        self.assertLess(page.index("Change the stimulus:"),page.index("Fitness checkpoints and race splits"))
         self.assertIn("What else could explain it",page)
         self.assertIn("When to switch",page)
+        self.assertIn("Power validation comparisons",page)
+        self.assertEqual(page.count("Fitness checkpoints and race splits"),15)
+        self.assertEqual(sum(len(route["seasons"]) for a in out for route in a["plans"]),45)
+        self.assertLess(page.index("Power check"),page.index("Fitness checkpoints and race splits"))
+        self.assertNotIn("<summary>Optional: hypothetical fitness",page)
 
     def test_shift_workers_overcap_route_does_not_gain_power(self):
         a=prepare(make_fictional())[3]

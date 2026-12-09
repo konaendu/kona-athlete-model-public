@@ -5,6 +5,7 @@ import math
 from cycling_decision import number, obj, token
 from goal_limiters import LIMITERS
 from training_choices import fictional_choices, validated, render_review, render_choice, token as coaching_text
+from power_evidence import evaluate_power, fictional_power
 
 METRICS = (
     ("ftp_w", "FTP", "W", 50, 800),
@@ -159,6 +160,7 @@ def make_fictional():
             routes.append(dict(name=label,hypothesis=hypothesis,seasons=snapshots))
         a["scenarios"]=routes
         a["coaching_review"]=review
+        a["power_evidence"]=fictional_power(idx)
         roster.append(a)
     return dict(kind="kona_unified_athletes_v1",athletes=roster)
 
@@ -196,6 +198,7 @@ def prepare(payload):
                              note=token(a.get("case_note"),"case note"),limiters=limiters,
                              start=start,race0=race0,cda=a["cda"],fraction=a["bike_fraction"],
                              coaching=validated(a.get("coaching_review"),len(scenario)),
+                             power=evaluate_power(a.get("power_evidence")),
                              plans=[plan(x,a,event) for x in scenario]))
     return athletes
 
@@ -226,6 +229,38 @@ def trend(label, unit, values, decimals=0):
     return (f'<section class="panel"><h3>{esc(label)}</h3><p class="kicker">{esc(unit)}</p>'
             f'<svg width="100%" viewBox="0 0 355 123" role="img" aria-label="{esc(label)} by season" '
             'style="font:12px system-ui;fill:#23434a">'+"".join(nodes)+"</svg></section>")
+
+
+def render_power(result, *, fiction=False):
+    label = "Synthetic matched-test example" if fiction else "Coach-supplied test records"
+    e = escape
+    guidance = {
+        "durability_candidate": "Compare sustained subthreshold against the same time easy; score the same late effort. Treat extra volume as a separate test.",
+        "fresh_power_candidate": "A weaker fresh 20-minute result is not a short-power diagnosis. First verify comparable short and sustained tests. If short power is the event-relevant gap, compare controlled long reps with a shorter-interval alternative without adding a hard day.",
+        "execution_first": "Keep the execution change and repeat it. Extra threshold or interval work is not the first lever in this case.",
+        "execution_retest": "Reset the test conditions before choosing more easy time, threshold, or short intervals.",
+        "insufficient": "Use the sport-specific check in the coaching card; don't manufacture a cycling-power limiter.",
+    }.get(result["status"], "Keep the present plan until a goal-relevant comparison gives a reason to change it.")
+    rows = []
+    for row in result["rows"]:
+        fmt = lambda w: "—" if w is None else f"{w:g} W"
+        delta = row.get("delta_w")
+        change = f"{delta:+.1f} W" if delta is not None and row["comparable"] else "Withheld"
+        reason = row.get("reason")
+        flag = (reason or "Comparable on supplied fields") if row["comparable"] else (reason or "Cannot compare")
+        rows.append(f'<tr><th scope="row">{e(row["label"])}</th>'
+                    f'<td>{fmt(row["before_w"])}</td><td>{fmt(row["after_w"])}</td>'
+                    f'<td>{change}</td><td>{e(flag)}</td></tr>')
+    table = ('<div class="table" tabindex="0" aria-label="Power validation comparisons"><table>'
+             '<thead><tr><th>Test comparison</th><th>Reference</th><th>Check</th>'
+             '<th>Change</th><th>Comparability</th></tr></thead>'
+             '<tbody>' + "".join(rows) + '</tbody></table></div>') if rows else ""
+    return f"""<section class="panel"><p class="kicker">Power check · {label}</p>
+<h2>{e(result["headline"])}</h2><p>{e(result["explanation"])}</p>
+<p><strong>Next check:</strong> {e(result["next_step"])}</p>
+<p><strong>Training decision:</strong> {e(guidance)}</p>{table}
+<p class="muted">Matched power can help distinguish the limiter. It does not prove a specific
+interval format or threshold block will work better.</p></section>"""
 
 
 def render_unified(payload, *, fiction=False):
@@ -271,18 +306,21 @@ def render_unified(payload, *, fiction=False):
 <section class="panel decision">{summary}<p><strong>Practical check:</strong> {esc(budget_note)}</p>
 <p data-lab-time-warning class="no" hidden></p></section>
 <div data-lab-results>
+<section class="panel decision"><p class="kicker">Illustration · not a fitness forecast</p>
+<h2>Fitness checkpoints and race splits</h2>
+<p>Starting conditional race split (swim / bike / run): <strong>{seed}</strong>; total {pretty_time(t0.get("total"))}
+including {pretty_time(t0["transitions"])} transitions.</p>
+<p>Future fitness, swim pace and run pace are entered assumptions. The scenario calculates race splits
+from those inputs; the training evidence above does not generate the dashed lines.</p></section>
+<div class="grid">{graph}</div>
+<section class="panel"><h3>Conditional race splits by season</h3>
+<div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
+<tbody>{"".join(split_rows)}</tbody></table></div></section>
 <section class="panel"><h2>Training hours and season checkpoints</h2>
-<p>The first review is the athlete's response to the selected stimulus. Change one lever, then check what happened.</p>
+<p>Change one lever at a time. Compare what the athlete completed against how they responded.</p>
 <div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
 <th>What to check</th></tr></thead>
 <tbody>{"".join(lines)}</tbody></table></div></section>
-<details class="panel"><summary>Optional: hypothetical fitness and race-time illustration</summary>
-<p>Starting conditional race split (swim / bike / run): <strong>{seed}</strong>; total {pretty_time(t0.get("total"))}
-including {pretty_time(t0["transitions"])} transitions.</p>
-<p>Future changes in the charts are entered assumptions, not outputs of the training choice.</p>
-<div class="grid">{graph}</div>
-<div class="table"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
-<tbody>{"".join(split_rows)}</tbody></table></div></details>
 </div></div>""")
         intro_details="".join(f'<li><strong>{esc(LIMITERS[k][0])}:</strong> {esc(LIMITERS[k][2])}</li>'
                               for k in a["limiters"])
@@ -294,6 +332,7 @@ including {pretty_time(t0["transitions"])} transitions.</p>
 {a["course"][0]:g} km swim / {a["course"][1]:g} km bike / {a["course"][2]:g} km run.</p>
 <details><summary>Other useful checks</summary><ul>{intro_details}</ul></details></section>
 {render_review(a["coaching"],fiction=fiction)}
+{render_power(a["power"],fiction=fiction)}
 <section class="controls"><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
 <label>Weekly hours available (optional cap)
 <input type="number" min="0" max="36" step="0.5" placeholder="Use scenario limits" data-lab-hours></label>
@@ -324,4 +363,8 @@ not a prediction of how well the athlete runs off the bike. Fueling, heat, draft
 we don’t convert them into watts or infer one sport’s pace from another sport’s physiology.
 See <a href="https://pubmed.ncbi.nlm.nih.gov/28121252/">Martin et al. on cycling power</a>
 and the <a href="https://github.com/konaendu/kona-athlete-model-public/blob/main/docs/data-sources.md">current data checks</a>.</p>
+<p>GoldenCheetah is useful for power-trace checks, not personalized outcome training in this demo.
+The 27-rider real paired benchmark did not beat its simple mean-change baseline. The five profiles and
+15 routes remain scenario fixtures. Local imports can supply an athlete’s matched power tests; nothing
+identifiable is uploaded by the demo.</p>
 </details></div>"""
