@@ -9,6 +9,7 @@ from pathlib import Path
 from cycling_decision import build_report, design_revision
 from training_scenarios import summarize, fictional, fictional_state
 from goal_limiters import assess, demo_goal, LIMITERS
+from season_view import demo_seasons, render_seasons
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2_000_000
@@ -235,6 +236,8 @@ repeat the same late-effort benchmark and log completed dose, recovery and confo
 def render_report(payload, revision=None, fictional=False):
     if not isinstance(payload, dict):
         raise ValueError("Choose an analyzer session or a cycling evidence JSON object.")
+    if payload.get("kind") == "kona_season_plan_v1":
+        return render_seasons(payload)
     if payload.get("kind") == "kona_goal_review_v1":
         return render_goal(payload)
     if payload.get("kind") == "kona_cycling_scenarios_v1":
@@ -337,7 +340,8 @@ def dashboard_page(offline=False):
     demos = dict(zip(DEMOS, (case, mixed, thin)))
     buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
                       for key, label in DEMOS.items())
-    buttons = ('<button type="button" data-demo="goal" aria-pressed="true">Goal &amp; limiters</button>'
+    buttons = ('<button type="button" data-demo="seasons" aria-pressed="true">Three seasons &amp; FTP</button>'
+               '<button type="button" data-demo="goal" aria-pressed="false">Goal &amp; limiters</button>'
                '<button type="button" data-demo="scenarios" aria-pressed="false">Training scenarios</button>'
                + buttons.replace('aria-pressed="true"', 'aria-pressed="false"'))
     variants = {"profile-a": ("Profile A · lower VO₂max / lower VLamax", "aerobic-ceiling"),
@@ -345,10 +349,11 @@ def dashboard_page(offline=False):
     profiles = "".join(f'<button type="button" data-demo="{key}" aria-pressed="false">{title}</button>'
                        for key,(title,_) in variants.items())
     marker = '</button>'
-    i = buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)
+    i = buttons.index(marker, buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)) + len(marker)
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
-    views = '<div id="goal">' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
+    views = '<div id="seasons">' + render_seasons(demo_seasons(),demo=True) + '</div>'
+    views += '<div id="goal" hidden>' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
     views += '<div id="scenarios" hidden>' + render_scenarios(fixture, demo=True) + '</div>'
     views += "".join(f'<div id="{key}" hidden>{render_scenarios(fictional_state(mode),demo=title)}</div>'
                      for key,(title,mode) in variants.items())
@@ -359,7 +364,7 @@ def dashboard_page(offline=False):
                 '<label class="file">JSON export <input id="file" type="file" accept=".json,application/json"></label>'
                 '<label>Saved design digest (optional) <input id="digest" type="text" maxlength="64"></label>'
                 '<button id="load" type="button">Review local file</button>'
-                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, or goal-review JSON. Processing stays on this computer.</p>')
+                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, goal-review, or season-plan JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
 <style>{STYLE}</style></head><body><main>
@@ -369,7 +374,7 @@ def dashboard_page(offline=False):
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 document.addEventListener("change", e => {{
   if (!e.target.matches("[data-recovery-choice]")) return;
   const view = e.target.closest("[data-recovery-view]");
@@ -399,7 +404,7 @@ if (load) load.onclick = async () => {{
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";
-    show("goal");
+    show("seasons");
     status.textContent = "Import not loaded. " + error.message;
   }} finally {{ load.disabled = false; }}
 }};
