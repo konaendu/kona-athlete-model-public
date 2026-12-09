@@ -1,0 +1,285 @@
+"""Local browser test bench for the Kona cycling decision report (Python 3.10+)."""
+import argparse
+import copy
+from html import escape
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+from pathlib import Path
+
+from cycling_decision import build_report, design_revision
+
+ROOT = Path(__file__).resolve().parent
+MAX_BYTES = 2_000_000
+ARMS = {"more_easy": "More easy", "more_subthreshold": "More subthreshold"}
+DEMOS = {"signal": "Directional signal", "mixed": "Mixed results",
+         "thin": "Missing benchmark"}
+
+STYLE = """
+*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#112a34;
+font:16px/1.55 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:28px 18px 56px}
+header{background:#102e3b;color:#f3fbfc;border-radius:24px;padding:clamp(22px,5vw,52px);
+border-bottom:6px solid #56d6ae}h1,h2,h3,p{margin:0 0 .65rem}
+h1{font-size:clamp(2.25rem,7vw,4rem);line-height:1.04;letter-spacing:-.055em}
+h2{font-size:1.55rem;line-height:1.2;letter-spacing:-.025em}h3{font-size:1.02rem}
+.kicker{font-size:.78rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+header .kicker{color:#7fefca}header p:last-child{color:#d6ecee;max-width:60ch}
+.controls,.panel,.next{background:#fff;padding:20px;border-radius:18px;margin-top:14px;
+border:1px solid #d1e1e5}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.controls p{width:100%;margin:0;font-size:.9rem;color:#46626e}
+button,label.file{font:inherit;font-weight:680;padding:8px 12px;border:1px solid #8baab1;
+border-radius:9px;background:#f3f9fa;color:#133d49;cursor:pointer}
+button[aria-pressed=true],label.file{background:#16526a;color:#fff;border-color:#16526a}
+button:focus-visible,label.file:focus-within{outline:3px solid #167a60;outline-offset:3px}
+label.file input{max-width:100%;font:inherit}input[type=text]{font:inherit;padding:7px;border:1px solid #8baab1;border-radius:8px;max-width:100%}
+.decision{border-left:6px solid #388b78}.decision.hold{border-left-color:#af691e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid .panel{margin-top:0}
+.grid,.next{margin-top:14px}.muted{color:#46626e}.value{font-weight:750;font-variant-numeric:tabular-nums}
+ul{padding-left:1.2rem}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}
+td,th{padding:8px 9px;border-bottom:1px solid #dbe8ea}th{font-size:.79rem;color:#365966}
+tr:last-child td{border:0}.pill{display:inline-block;background:#ecf6ef;color:#225d48;
+padding:2px 8px;border-radius:12px;font-weight:680}.no{color:#894610}.error{color:#922c22}
+.bar{display:flex;min-width:130px;height:8px;border-radius:8px;overflow:hidden;background:#e2eef1;margin-top:5px}
+.bar span:nth-child(1){background:#417b9f}.bar span:nth-child(2){background:#2f896e}
+.bar span:nth-child(3){background:#b8cbd0}
+[hidden]{display:none!important}code{overflow-wrap:anywhere}
+@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px 12px 28px}td,th{padding:7px}header{border-radius:17px}.panel{padding:15px}}
+"""
+
+def html(value):
+    return escape(str(value), quote=True)
+
+def watts(value):
+    return "—" if value is None else f"{value:g} W"
+
+def overview(review):
+    if review is None:
+        return ("No block comparison", "Only fresh-test results were loaded.",
+                "Import a completed training block and comparable before/after late-effort benchmarks.")
+    status, reason = review["status"], review["reason"]
+    if status == "directional_observation":
+        arm = ARMS[review["direction"]]
+        return ("Directional signal", f"{arm} had the better observed change in these matched blocks.",
+                f"Consider {arm.lower()} as a hypothesis. Keep the time budget fixed and repeat "
+                "the same late-effort benchmark before making a stronger call.")
+    if status == "insufficient":
+        if reason == "completed_blocks_did_not_isolate_the_swap":
+            return ("Training doses not comparable", "The completed blocks didn’t isolate the easy/subthreshold swap.",
+                    "Review completed minutes in the same power zones and check where the remaining time went.")
+        return ("Not enough comparable data", "One or more planned blocks or comparable benchmarks are missing or flagged.",
+                "Fix the flagged evidence or record the missing benchmark under the same conditions. Don’t rank the approaches yet.")
+    if not review["revision_matched"]:
+        return ("No directional call", "The comparison was not matched to a separately saved design digest.",
+                "Use the digest saved before the first benchmark, or treat this comparison as exploratory.")
+    return ("Mixed or unresolved", "These blocks don’t support a clear preference between the two approaches.",
+            "Check whether the change is repeatable under the same protocol. Keep the next comparison and worthwhile change fixed in advance.")
+
+def render_report(payload, revision=None, fictional=False):
+    if not isinstance(payload, dict):
+        raise ValueError("Choose an analyzer session or a cycling evidence JSON object.")
+    if payload.get("kind") in ("kona_studio_session", "kona_cycling_test_v1"):
+        payload = {"test": payload}
+    result = build_report(payload, expected_design_revision=revision)
+    test, review = result["cycling_test"], result["block_review"]
+    title, message, next_check = overview(review)
+    if fictional and review is not None:
+        label = "Fictional demo"
+    elif test and test["source"] == "analyzer_demo":
+        label = "Analyzer demo"
+    else:
+        label = "Local import · input evidence labels retained"
+    signal = "signal" if review and review["direction"] else "hold"
+    compare = "<p>No training blocks in this import. A fresh test does not establish whether easy or subthreshold helped.</p>"
+    if review:
+        blocks = payload.get("blocks", [])
+        rows = []
+        for b, r in zip(blocks, review["blocks"]):
+            total, easy, sub = r["dose_min"]
+            other = total - easy - sub
+            # Values already checked by the numerical engine; clamp tiny arithmetic residue.
+            bar = "".join(f'<span style="width:{100*max(0, x)/total:.3f}%"></span>'
+                          for x in (easy, sub, other)) if total else ""
+            delta = "Withheld" if r["change_w"] is None else f'{r["change_w"]:+g} W'
+            before, after = (watts((b.get(k) or {}).get("mean_w")) for k in ("before", "after"))
+            flags = "; ".join(f.replace("_", " ") for f in r["flags"]) or "Comparable by recorded inputs"
+            rows.append(f'<tr><td>{html(b["end"])}<br>{html(ARMS[r["arm"]])}</td>'
+                        f'<td>{total:g} min<br>{easy:g} easy · {sub:g} subthreshold · {other:g} other'
+                        f'<div class="bar" aria-hidden="true">{bar}</div></td>'
+                        f'<td>{before} → {after}</td><td class="value">{delta}</td><td>{html(flags)}</td></tr>')
+        good = sum(row["change_w"] is not None for row in review["blocks"])
+        count = len(payload["design"]["order"])
+        contrast = review["contrast_w"]
+        extra = (f' Mean change difference (more subthreshold minus more easy): <strong>{contrast:+g} W</strong>.'
+                 if contrast is not None else "")
+        compare = (f'<p><strong>{good} of {count}</strong> planned blocks have comparable pairs. '
+                   f'Worthwhile change for the arm comparison: {payload["design"]["worthwhile_delta_w"]:g} W.{extra}</p>')
+        if rows:
+            compare += ('<div class="table" tabindex="0" aria-label="Completed block evidence"><table>'
+                        '<thead><tr><th scope="col">Block ending</th><th scope="col">Completed riding</th>'
+                        '<th scope="col">Late effort</th><th scope="col">Change</th>'
+                        '<th scope="col">Evidence check</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+    tests = "<p>No fresh-test export in this import.</p>"
+    if test:
+        ramp = test["ramp"]
+        review_ramp = test["ramp_stage_review"]
+        lines = [f'Body mass: <strong>{test["mass_kg"]:g} kg</strong>.' if test["mass_kg"] is not None else
+                 "Body mass not supplied."]
+        if test["session_date"]:
+            lines.append(f'Session date: {html(test["session_date"])}.')
+        if ramp:
+            lines += [f'Ramp: <strong>{watts(ramp.get("last_completed_w"))} completed</strong>; '
+                      f'{watts(ramp.get("attempted_w"))} attempted'
+                      + (f' for {ramp["attempted_seconds"]:g} s' if "attempted_seconds" in ramp else "")
+                      + f'. {html(review_ramp["status"].replace("_", " "))}.']
+            for field in ("issues", "missing"):
+                if review_ramp[field]:
+                    lines.append(html(field.title() + ": " + ", ".join(
+                        x.replace("_", " ") for x in review_ramp[field])) + ".")
+        for field, name in (("p3", "3-min"), ("p6", "6-min")):
+            e = test["efforts"].get(field)
+            if e:
+                lines.append(f'{name}: <strong>{watts(e["mean_w"])}</strong> '
+                             f'({html(e["evidence"].replace("_", " "))}).')
+        fit = test["short_curve"]
+        if "cp_w" in fit:
+            lines.append(f'Two-point estimate: {watts(fit["cp_w"])} CP / {fit["w_prime_j"]/1000:g} kJ W′. '
+                         f'{html(fit["status"].replace("_", " "))}; not a measured threshold.')
+        else:
+            lines.append(f'Fit withheld: {html(fit["reason"].replace("_", " "))}.')
+        longer = test["longer_effort_check"]
+        if longer["status"] == "single_longer_effort_checked":
+            lines.append(f'Independent longer effort: {watts(longer["observed_w"])} observed vs '
+                         f'{watts(longer["predicted_w"])} fitted. One comparison is not validation.')
+        elif longer["status"] == "withheld":
+            lines.append(f'Longer effort check withheld: {html(longer["reason"].replace("_", " "))}.')
+        tests = "".join(f"<p>{line}</p>" for line in lines)
+    return f"""
+<section class="panel decision {signal}">
+<p class="kicker">{html(label)} · Coaching read</p><h2>{html(title)}</h2><p>{html(message)}</p>
+<p class="muted"><strong>Probability: not calibrated.</strong> Comparable pairs measure evidence coverage,
+not the chance that a coaching choice is correct.</p></section>
+<section class="panel"><p class="kicker">01 · What was done</p><h2>Completed blocks and late-effort results</h2>{compare}</section>
+<div class="grid"><section class="panel"><p class="kicker">02 · What we measured</p><h2>Fresh-test snapshot</h2>{tests}</section>
+<section class="panel"><p class="kicker">03 · What to do next</p><h2>Coach’s next check</h2><p>{html(next_check)}</p>
+<p class="muted">Local review only. A better observed block does not show what would have happened on the other plan. No automatic changes.</p></section></div>"""
+
+def dashboard_page(offline=False):
+    case = json.loads((ROOT / "examples" / "cycling-blocks-fictional.json").read_text())
+    # This digest is pinned to the public fictional design, not generated from a real import.
+    revision = design_revision(case["design"])
+    mixed, thin = copy.deepcopy(case), copy.deepcopy(case)
+    mixed["blocks"][0]["after"]["mean_w"] = 253
+    thin["blocks"][-1].pop("after")
+    demos = dict(zip(DEMOS, (case, mixed, thin)))
+    buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
+                      for key, label in DEMOS.items())
+    views = "".join(f'<div id="{key}" {"hidden" if key!="signal" else ""}>'
+                    + render_report(item, revision, fictional=True) + '</div>' for key, item in demos.items())
+    controls = ('<p>This file runs the three demos offline. To load your own JSON, launch '
+                '<code>python3 coach_dashboard.py</code> from the project folder.</p>' if offline else
+                '<label class="file">JSON export <input id="file" type="file" accept=".json,application/json"></label>'
+                '<label>Saved design digest (optional) <input id="digest" type="text" maxlength="64"></label>'
+                '<button id="load" type="button">Review local file</button>'
+                '<p>Accepts Cycling Analyzer Download JSON or Kona cycling evidence JSON. Processing stays on this computer.</p>')
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
+<style>{STYLE}</style></head><body><main>
+<header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
+<p>Compare what was done with what changed. See when the evidence supports another check, not a stronger claim.</p></header>
+<nav class="controls" aria-label="Fictional demonstration">{buttons}</nav>
+<section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
+{views}<div id="imported" hidden></div></main>
+<script>
+const keys = ["signal","mixed","thin","imported"];
+function show(key) {{
+  keys.forEach(k => document.getElementById(k).hidden = k !== key);
+  document.querySelectorAll("button[data-demo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.demo === key));
+}}
+const status = document.getElementById("status");
+document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => {{
+  status.textContent = ""; show(b.dataset.demo);
+}});
+const load = document.getElementById("load");
+if (load) load.onclick = async () => {{
+  const f = document.getElementById("file").files[0];
+  if (!f) {{ status.textContent = "Choose a JSON file first."; return; }}
+  if (f.size > {MAX_BYTES}) {{ status.textContent = "Choose a JSON file under 2 MB."; return; }}
+  load.disabled = true;
+  try {{
+    status.textContent = "Checking the file…";
+    const response = await fetch("/review", {{ method:"POST", headers:{{"Content-Type":"application/json",
+      "X-Kona-Revision": document.getElementById("digest").value.trim()}}, body:f }});
+    const data = await response.text();
+    if (!response.ok) throw new Error(data);
+    document.getElementById("imported").innerHTML = data;
+    show("imported"); status.textContent = "Local review loaded.";
+  }} catch (error) {{
+    document.getElementById("imported").innerHTML = "";
+    show("signal");
+    status.textContent = "Import not loaded. " + error.message;
+  }} finally {{ load.disabled = false; }}
+}};
+</script></body></html>"""
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def respond(self, code, body, kind="text/plain"):
+        data = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
+                         "script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def local(self):
+        expected = f"127.0.0.1:{self.server.server_port}"
+        return (self.headers.get("Host") == expected and
+                self.headers.get("Origin") in (None, "http://" + expected))
+
+    def do_GET(self):
+        if not self.local() or self.path != "/":
+            return self.respond(404, "Not available.")
+        self.respond(200, dashboard_page(), "text/html")
+
+    def do_POST(self):
+        if not self.local() or self.path != "/review":
+            return self.respond(404, "Not available.")
+        if self.headers.get("Content-Type") != "application/json":
+            return self.respond(415, "Expected application/json.")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 1 <= size <= MAX_BYTES:
+                return self.respond(413, "Expected a JSON file under 2 MB.")
+            raw = self.rfile.read(size).decode("utf-8-sig")
+            revision = self.headers.get("X-Kona-Revision", "").strip() or None
+            if revision is not None and (len(revision) != 64 or
+                                         any(c not in "0123456789abcdef" for c in revision)):
+                raise ValueError("The saved design digest must be 64 lowercase hexadecimal characters.")
+            rendered = render_report(json.loads(raw), revision)
+        except (ValueError, RecursionError, OverflowError) as error:
+            return self.respond(400, str(error))
+        self.respond(200, rendered, "text/html")
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--demo-html", type=Path, help="Write the offline fictional demo and exit.")
+    args = parser.parse_args()
+    if args.demo_html:
+        args.demo_html.write_text(dashboard_page(offline=True), encoding="utf-8")
+        return
+    with HTTPServer(("127.0.0.1", args.port), Handler) as server:
+        print(f"Open http://127.0.0.1:{server.server_port} in your browser. Ctrl-C stops it.", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+if __name__ == "__main__":
+    main()
