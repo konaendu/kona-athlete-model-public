@@ -41,7 +41,7 @@ See [related work](docs/related-work.md) for what current tools already do and w
 For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Use the same toolchain to [compare predeclared checkpoints on the same scored dates](docs/local-evidence-replay.md#replay-several-predeclared-checkpoints). The examples are fictional; any real data stays outside the repository.
 
 For a runnable browser view, use the [local coaching test bench](docs/coach-dashboard.md).
-It opens three fictional cases and can review a local JSON export without uploading it.
+It runs [history-based training scenarios](docs/training-scenarios.md), preserves the three matched-block examples, and reviews local JSON exports without uploading them.
 
 For post-test coaching review, see the [cycling test and block comparison](docs/cycling-decision.md).
 It accepts complete analyzer sessions or partial test evidence and reports
