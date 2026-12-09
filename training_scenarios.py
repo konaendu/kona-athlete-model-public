@@ -5,7 +5,7 @@ import itertools
 import json
 from pathlib import Path
 import random
-from statistics import mean
+from statistics import mean, stdev
 from cycling_decision import day, number, obj, token
 
 BANDS = ("easy_min", "threshold_min", "high_min")
@@ -155,6 +155,26 @@ def summarize(p):
     if good and anchor_day < good[-1][4]:
         raise ValueError("Current benchmark predates the latest eligible benchmark.")
     anchor_w = number(anchor.get("watts"),"baseline watts",1,1500)
+    repeats = anchor.get("repeats", [])
+    if not isinstance(repeats,list) or len(repeats)>5:
+        raise ValueError("Supply up to five comparable baseline repeats.")
+    anchor_values = [anchor_w]
+    if repeats:
+        repeat_ids = {token(anchor.get("activity_id"),"anchor activity ID")}
+        repeat_days = {anchor_day}
+        for repeat in repeats:
+            r = obj(repeat,"baseline repeat")
+            uid = token(r.get("activity_id"),"repeat activity ID")
+            observed = day(r.get("date"),"repeat date")
+            available = day(r.get("known_on"),"repeat availability")
+            if (uid in repeat_ids or observed in repeat_days or not 1 <= (anchor_day-observed).days <= 14
+                    or not observed <= available < cutoff or r.get("verified") is not True
+                    or r.get("evidence_context_id") != protocol):
+                raise ValueError("Baseline repeats must be distinct, recent, comparable and available.")
+            repeat_ids.add(uid)
+            repeat_days.add(observed)
+            anchor_values.append(number(r.get("watts"),"repeat watts",1,1500))
+        anchor_w = mean(anchor_values)
     plans,recovery = p.get("plans"),p.get("recovery_assumptions")
     if not isinstance(plans,list) or not 2<=len(plans)<=8 or not isinstance(recovery,dict) or not 1<=len(recovery)<=5:
         raise ValueError("Use 2–8 plans and 1–5 recovery assumptions.")
@@ -204,6 +224,7 @@ def summarize(p):
                               draws=len(vals),delta=model(x) if vals else None, intervals=intervals, hrv_ratio=hrv,
                               range_w=[vals[38],vals[345]] if vals else None))
     return dict(metric=metric,days=int(days),anchor_w=anchor_w,anchor_date=str(anchor_day),
+                anchor_count=len(anchor_values), anchor_sd=stdev(anchor_values) if repeats else None,
                 history=audit,eligible=len(rows),checked=len(errors),skipped=skipped,mae=mae,passes=passes,
                 scenarios=scenarios,worthwhile_w=worthwhile,bands_pct=(low,high),
                 probability=None,model_draws=len(batches),
