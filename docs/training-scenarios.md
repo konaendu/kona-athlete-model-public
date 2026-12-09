@@ -64,3 +64,43 @@ a defined event (such as exceeding a worthwhile late-power change) before
 showing probability; forecast calibration alone still cannot tell us what
 the unchosen plan would have done. The independent 20-minute replay and
 matched-block comparison are unchanged.
+
+## Optional state and workout-format comparison
+
+Generate a second fixture with:
+```sh
+python3 training_scenarios.py --profile aerobic-ceiling --fictional-input > state-example.json
+python3 training_scenarios.py --profile higher-vlamax
+```
+
+In a state-aware bundle, use a single consistent `state_protocol_id`,
+a current starting profile and matching dated starting state per historical
+block. Both VO₂max and VLamax must have declared provenance. Do not mix measured
+VO₂max and protocol estimates in one fit. VLamax is a protocol-specific
+estimate here. HRV is a recent ratio against the athlete's own pre-established
+baseline from a consistent measurement setup. The ratio used in a simulated
+scenario is hypothetical; it is not an observed reading. Scenario definitions
+can vary HRV and high-strain days independently.
+
+Keep total time and high-band minutes fixed if the question is workout format.
+Track minutes spent actually above the defined high cutoff in marked long
+efforts versus the work portions of 30/15s. Do not count their recovery reps
+as work minutes. Keep target power, long-effort duration range, microinterval
+timing, meter, and dose definitions in the local protocol record. Different
+formats with identical coarse zone totals are otherwise indistinguishable.
+This does not prescribe twice-weekly sessions or select an optimal fraction
+of threshold.
+
+The optional fit has separate features for format and starting VO₂max,
+VLamax, and HRV, with a few fixed state–format interactions. To show a
+state-aware scenario it needs 24 prior comparable records for each replay
+fit, at least eight supported comparisons, and lower error than the dose-only
+fit on the same blocks **as well as** both simple baselines. These are
+heuristics, not established sport-science thresholds. If a test is stale,
+incomparable, or the athlete cannot provide enough history, the view abstains.
+The two public profiles are counterfactual starting snapshots of one synthetic
+history; the response differences were deliberately planted in the generator
+to test behavior. They do not imply that low VO₂max/low VLamax dictates long
+intervals or that a higher VLamax dictates microintervals. Model next-block
+power only; separate outcomes would be needed to claim an improvement in
+VO₂max, VLamax, efficiency or race performance.

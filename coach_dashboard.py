@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from cycling_decision import build_report, design_revision
-from training_scenarios import summarize, fictional
+from training_scenarios import summarize, fictional, fictional_state
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2_000_000
@@ -77,6 +77,19 @@ def overview(review):
 def render_scenarios(payload, *, demo=False):
     r = summarize(payload)
     tag = "Fictional history" if demo else "Local history · coach-declared provenance"
+    if isinstance(demo,str):
+        tag += " / " + html(demo)
+    state = r["state"]
+    state_card = ""
+    if state:
+        state_card = (f'<p><strong>Starting profile:</strong> VO₂max {state["vo2_ml_kg_min"]:g} '
+                      f'mL/kg/min ({html(state["vo2_evidence"].replace("_"," "))}); '
+                      f'VLamax {state["vlamax_mmol_l_s"]:g} mmol/L/s (protocol estimate). '
+                      f'Last measured HRV ratio: {state["hrv_ratio"]:.2f}× own baseline. '
+                      f'Profile date {state["test_date"]}; HRV date {state["hrv_date"]}.</p>')
+    mode = ("Test equal high-band minutes as long efforts, 30/15 work bouts, or a mix. "
+            "For an aerobic-power question, use a repeatable fresh 5-minute test as one possible target; for durability, keep the late-effort outcome. These demos use late-effort power. No interval cadence, power or frequency is prescribed." if state else
+            "VO₂max and VLamax are not used in this dose-only view. Open an athlete profile example to see the separate test.")
     low, high = r["bands_pct"]
     groups = list(dict.fromkeys(x["recovery"] for x in r["scenarios"]))
     options = "".join(f'<option value="{i}">{html(label)}</option>' for i,label in enumerate(groups))
@@ -104,25 +117,33 @@ def render_scenarios(payload, *, demo=False):
             else:
                 lo,hi = c["range_w"]
                 value, band = (f'{c["delta"]:+.1f} W', f'{lo:+.1f} to {hi:+.1f} W')
-            table.append(f'<tr><th scope="row">{html(c["plan"])}</th><td>{e:g} / {t:g} / {h:g} min<br>'
+            split = (f'<br><small>{c["intervals"]["long_min"]:g} long / {c["intervals"]["micro_min"]:g} '
+                     '30/15 work min</small>' if c["intervals"] else "")
+            table.append(f'<tr><th scope="row">{html(c["plan"])}{split}</th><td>{e:g} / {t:g} / {h:g} min<br>'
                          f'<small>{100*e/total:.0f}% / {100*t/total:.0f}% / {100*h/total:.0f}%</small></td>'
                          f'<td class="value">{value}</td><td>{band}</td><td>{c["draws"]}</td></tr>')
         sections.append(f'<div data-recovery-case="{i}" {"hidden" if i else ""}><p><strong>{cases[0]["strain_days"]:g} '
-                        f'of {r["days"]} days</strong> classified as high strain.</p><div class="table" tabindex="0">'
+                        f'of {r["days"]} days</strong> classified as high strain.'
+                        + (f' Starting HRV: {cases[0]["hrv_ratio"]:.2f}× own baseline (scenario).'
+                           if cases[0]["hrv_ratio"] is not None else "")
+                        + '</p><div class="table" tabindex="0">'
                         '<table><thead><tr><th>Plan</th><th>Easy / threshold band / high</th><th>Estimated change</th>'
                         '<th>Middle 80% of draws</th><th>Draws</th></tr></thead><tbody>'+"".join(table)+
                         '</tbody></table></div><p>'+html(takeaway)+'</p></div>')
     replay = "No comparable holdouts yet."
     if r["checked"]:
         vals = " vs ".join(f"{v:.1f} W" for v in r["mae"])
-        replay = f"{vals} average absolute error: model vs no change vs recent mean change."
+        base = "model vs no change vs recent mean change"
+        if state:
+            base += " vs dose-only model on the same blocks"
+        replay = f"{vals} average absolute error: {base}."
     rows = []
     for b in reversed(r["history"]):
         mins = " / ".join(f"{m:g}" for m in b["minutes"])
         value = "Withheld" if b["change"] is None else f'{b["change"]:+.1f} W'
         rows.append(f'<tr><td>{b["end"]}</td><td>{mins}</td><td>{b["strain"]:g}</td><td>{value}</td>'
                     f'<td>{html(b["flag"] or "Included")}</td></tr>')
-    checks = ("The replay cleared both simple baselines. That is not prospective validation or proof of a better plan."
+    checks = ("The replay cleared the required comparisons. That is not prospective validation or proof of a better plan."
               if r["passes"] else "No evidence strong enough to use this model to compare plans yet.")
     sensitivity = ("The plan with the highest central estimate changes across recovery assumptions."
                    if len(set(leaders)) > 1 else
@@ -131,7 +152,7 @@ def render_scenarios(payload, *, demo=False):
 <section class="panel decision signal"><p class="kicker">{tag} · Next-block simulator</p>
 <h2>{r["days"]}-day projection: {html(r["metric"])}</h2>
 <p>Starting point: <strong>{r["anchor_w"]:g} W</strong> on {r["anchor_date"]}.
-Same scheduled cycling minutes across all plans. Estimates assume the dose is completed.</p></section>
+Same scheduled cycling minutes across all plans. Estimates assume the dose is completed.</p>{state_card}</section>
 <section class="panel" data-recovery-view><h2>Compare training mixes</h2>
 <p><label>Recovery assumption <select data-recovery-choice>{options}</select></label></p>
 {"".join(sections)}
@@ -147,8 +168,7 @@ Historical replay uses what was actually completed, not what the coach knew befo
 <section class="panel"><h2>Coach’s next check</h2>
 <p>Use {r["worthwhile_w"]:g} W as this bundle’s predeclared worthwhile change. Before choosing a plan,
 repeat the same late-effort benchmark and log completed dose, recovery and confounders.</p>
-<p>Keep VO₂max and VLamax alongside this forecast as separate, labeled test evidence. Neither metric is
-inferred or optimized here, and the model does not identify the athlete’s limiter or prescribe a plan.</p></section></div>
+<p>{mode}</p><p>The model does not diagnose a limiter, optimize physiology, or prescribe a plan.</p></section></div>
 <section class="panel"><details><summary>Inspect completed training history ({len(rows)} blocks)</summary>
 <div class="table" tabindex="0"><table><thead><tr><th>Block ending</th><th>Easy / threshold / high (min)</th>
 <th>High-strain days</th><th>Power change</th><th>Evidence</th></tr></thead>
@@ -259,7 +279,17 @@ def dashboard_page(offline=False):
     buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
                       for key, label in DEMOS.items())
     buttons = '<button type="button" data-demo="scenarios" aria-pressed="true">Training scenarios</button>' + buttons.replace('aria-pressed="true"', 'aria-pressed="false"')
-    views = '<div id="scenarios">' + render_scenarios(fictional(), demo=True) + '</div>' + "".join(f'<div id="{key}" hidden>'
+    variants = {"profile-a": ("Profile A · lower VO₂max / lower VLamax", "aerobic-ceiling"),
+                "profile-b": ("Profile B · higher VLamax", "higher-vlamax")}
+    profiles = "".join(f'<button type="button" data-demo="{key}" aria-pressed="false">{title}</button>'
+                       for key,(title,_) in variants.items())
+    marker = '</button>'
+    i = buttons.index(marker) + len(marker)
+    buttons = buttons[:i] + profiles + buttons[i:]
+    views = '<div id="scenarios">' + render_scenarios(fictional(), demo=True) + '</div>'
+    views += "".join(f'<div id="{key}" hidden>{render_scenarios(fictional_state(mode),demo=title)}</div>'
+                     for key,(title,mode) in variants.items())
+    views += "".join(f'<div id="{key}" hidden>'
                     + render_report(item, revision, fictional=True) + '</div>' for key, item in demos.items())
     controls = ('<p>This file runs the demos offline. To load your own JSON, launch '
                 '<code>python3 coach_dashboard.py</code> from the project folder.</p>' if offline else
@@ -276,7 +306,7 @@ def dashboard_page(offline=False):
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["scenarios","signal","mixed","thin","imported"];
+const keys = ["scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 document.addEventListener("change", e => {{
   if (!e.target.matches("[data-recovery-choice]")) return;
   const view = e.target.closest("[data-recovery-view]");

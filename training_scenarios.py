@@ -39,13 +39,42 @@ def fit(rows):
                 a[i] = [u-w*v for u,v in zip(a[i],a[j])]
     return lambda x: y0 + sum(b[-1]*(v-m)/s for b,v,m,s in zip(a,x,center,scale))
 
-def supported(x, rows):
-    points = [r[0][:4] for r in rows]
-    x = x[:4]
+def supported(x, rows, width=4):
+    # Exclude engineered interactions from the distance metric.
+    keys = (0,1,2,3,5,6,7,8,9) if width == 9 else (0,1,2,3)
+    points = [tuple(r[0][j] for j in keys) for r in rows]
+    x = tuple(x[j] for j in keys)
     lows, highs = [min(c) for c in zip(*points)], [max(c) for c in zip(*points)]
     return (all(lo-1e-9 <= v <= hi+1e-9 for v,lo,hi in zip(x,lows,highs))
             and min(sum(((v-w)/max(hi-lo,1e-8))**2 for v,w,hi,lo
                         in zip(x,y,highs,lows))**.5 for y in points) <= .40)
+
+def athlete_features(record, origin, high_minutes, state_protocol):
+    """Dated starting state and completed (or hypothetical future) interval minutes."""
+    state = obj(record.get("state"), "athlete starting state")
+    interval = obj(record.get("intervals"), "interval split")
+    if state.get("protocol_id") != state_protocol:
+        raise ValueError("Athlete test and HRV protocols must be comparable.")
+    tested = day(state.get("test_date"), "physiology test date")
+    observed = day(state.get("known_on"), "starting state availability")
+    hrv_date = day(state.get("hrv_date"), "HRV observation date")
+    if not (tested <= observed < origin and 0 < (origin-tested).days <= 60
+            and hrv_date <= observed and 0 < (origin-hrv_date).days <= 7):
+        raise ValueError("Physiology and HRV must be recent and known before the block.")
+    if state.get("vo2_evidence") not in ("measured", "protocol_estimate"):
+        raise ValueError("Label VO2max as measured or protocol-estimated.")
+    if state.get("vlamax_evidence") != "protocol_estimate":
+        raise ValueError("Use a comparable protocol-labeled VLamax estimate.")
+    vo2 = number(state.get("vo2_ml_kg_min"), "VO2max", 15, 100)
+    vla = number(state.get("vlamax_mmol_l_s"), "VLamax estimate", .01, 3)
+    ratio = number(state.get("hrv_ratio"), "HRV relative to own baseline", .25, 2)
+    long = number(interval.get("long_min"), "work in long above-threshold intervals", 0, high_minutes)
+    micro = number(interval.get("micro_min"), "work in 30/15-type intervals", 0, high_minutes)
+    if long+micro>high_minutes + 1e-8:
+        raise ValueError("Long and microinterval minutes must fit inside total high-band minutes.")
+    l, m = long/max(high_minutes, 1), micro/max(high_minutes, 1)
+    return (vo2,vla,ratio,l,m,l*vo2,m*vla,(l-m)*ratio)
+
 
 def summarize(p):
     p = obj(p, "scenario input")
@@ -62,6 +91,10 @@ def summarize(p):
     if low >= high:
         raise ValueError("High-band floor must exceed threshold-band floor.")
     worthwhile = number(p.get("worthwhile_w"), "worthwhile change", 1, 100)
+    state_protocol = p.get("state_protocol_id")
+    width = 9 if state_protocol is not None else 4
+    if state_protocol is not None:
+        state_protocol = token(state_protocol, "state protocol")
     history = p.get("history")
     if not isinstance(history,list) or len(history)>120:
         raise ValueError("Provide a list of at most 120 ordered history blocks.")
@@ -87,6 +120,14 @@ def summarize(p):
                 "Unverified or unmatched test, dose or recovery context" if
                 b.get("evidence_context_id") != protocol or b.get("verified") is not True
                 or b.get("confounded") is not False else None)
+        if state_protocol and not flag:
+            try:
+                x += athlete_features(b,start,mins[2],state_protocol)
+                if any(b["state"][k] != p["current_state"][k]
+                       for k in ("vo2_evidence","vlamax_evidence")):
+                    flag = "Physiology source type differs from the current profile"
+            except (ValueError, KeyError, TypeError):
+                flag = "Missing, stale or unmatched starting state or interval evidence"
         audit.append(dict(end=str(end), minutes=mins, strain=b["high_strain_days"],
                           change=None if flag else post-pre, flag=flag))
         if not flag:
@@ -94,14 +135,17 @@ def summarize(p):
     errors, skipped = [],0
     for i,(x,delta,start,known,after) in enumerate(good):
         earlier = [r[:2] for r in good[:i] if r[3] < start]
-        if len(earlier)<8:
+        if len(earlier)<(24 if state_protocol else 8):
             continue
-        if not supported(x,earlier):
+        if not supported(x,earlier,width):
             skipped += 1
             continue
-        errors.append((delta-fit(earlier)(x),delta,delta-mean(y for _,y in earlier[-3:])))
-    mae = [mean(abs(e[j]) for e in errors) if errors else None for j in range(3)]
-    passes = len(errors)>=4 and mae[0]<min(mae[1:])
+        comparisons = (delta,delta-mean(y for _,y in earlier[-3:]))
+        if state_protocol:
+            comparisons += (delta-fit([(z[:5],y) for z,y in earlier])(x[:5]),)
+        errors.append((delta-fit(earlier)(x),)+comparisons)
+    mae = [mean(abs(e[j]) for e in errors) if errors else None for j in range(4 if state_protocol else 3)]
+    passes = len(errors)>=(8 if state_protocol else 4) and mae[0]<min(mae[1:])
     anchor = obj(p.get("current_benchmark"),"current benchmark")
     anchor_day = day(anchor.get("date"),"current benchmark date")
     known = day(anchor.get("known_on"),"current benchmark availability")
@@ -114,6 +158,11 @@ def summarize(p):
     plans,recovery = p.get("plans"),p.get("recovery_assumptions")
     if not isinstance(plans,list) or not 2<=len(plans)<=8 or not isinstance(recovery,dict) or not 1<=len(recovery)<=5:
         raise ValueError("Use 2–8 plans and 1–5 recovery assumptions.")
+    current = obj(p.get("current_state"), "current starting state") if state_protocol else None
+    if current is not None:
+        # Validate the actual current reading before applying hypothetical alternatives.
+        athlete_features({"state":current,"intervals":{"long_min":0,"micro_min":0}},
+                         cutoff, 0, state_protocol)
     candidates, names = [],set()
     for plan in plans:
         plan = obj(plan,"plan")
@@ -122,8 +171,16 @@ def summarize(p):
             raise ValueError("Plan names must be distinct.")
         names.add(name)
         for label,n in recovery.items():
-            mins,x = dose({**plan,"high_strain_days":n},days)
-            candidates.append((name,token(label,"recovery label"),mins,n,x))
+            assumption = obj(n,"state-aware recovery assumption") if state_protocol else {}
+            strain = assumption.get("high_strain_days") if state_protocol else n
+            mins,x = dose({**plan,"high_strain_days":strain},days)
+            intervals, hrv = None,None
+            if state_protocol:
+                hrv = number(assumption.get("hrv_ratio"),"scenario starting HRV ratio",.25,2)
+                intervals = plan.get("intervals")
+                x += athlete_features({"state":{**current,"hrv_ratio":hrv},
+                                       "intervals":intervals}, cutoff, mins[2],state_protocol)
+            candidates.append((name,token(label,"recovery label"),mins,strain,x,intervals,hrv))
     if max(sum(r[2]) for r in candidates)-min(sum(r[2]) for r in candidates)>1e-8:
         raise ValueError("Keep total cycling time identical across plans.")
     rows = [r[:2] for r in good]
@@ -138,18 +195,21 @@ def summarize(p):
                 boot.extend(rows[i:i+2])
             batches.append((fit(boot[:len(rows)]),rng.choice(errors)[0]))
     scenarios = []
-    for name,label,mins,n,x in candidates:
+    for name,label,mins,n,x,intervals,hrv in candidates:
         why = ("Current benchmark is stale." if not freshness else
-               "Training-and-strain combination is outside observed support." if not rows or not supported(x,rows) else
-               "Replay is too thin or did not beat both simple baselines." if not passes else None)
+               "Training-and-strain combination is outside observed support." if not rows or not supported(x,rows,width) else
+               "Replay is too thin or did not beat the required comparison models." if not passes else None)
         vals = sorted(b(x)+e for b,e in batches) if why is None else []
         scenarios.append(dict(plan=name,recovery=label,minutes=mins,strain_days=n,reason=why,
-                              draws=len(vals),delta=model(x) if vals else None,
+                              draws=len(vals),delta=model(x) if vals else None, intervals=intervals, hrv_ratio=hrv,
                               range_w=[vals[38],vals[345]] if vals else None))
     return dict(metric=metric,days=int(days),anchor_w=anchor_w,anchor_date=str(anchor_day),
                 history=audit,eligible=len(rows),checked=len(errors),skipped=skipped,mae=mae,passes=passes,
                 scenarios=scenarios,worthwhile_w=worthwhile,bands_pct=(low,high),
-                probability=None,model_draws=len(batches))
+                probability=None,model_draws=len(batches),
+                state=None if current is None else {k:current[k] for k in
+                    ("vo2_ml_kg_min","vo2_evidence","vlamax_mmol_l_s","vlamax_evidence",
+                     "test_date","hrv_ratio","hrv_date")})
 
 def fictional():
     rng=random.Random(82)
@@ -178,10 +238,60 @@ def fictional():
                 recovery_assumptions=recovery,
                 plans=[dict(name=k,**dict(zip(BANDS,v))) for k,v in bands.items()])
 
+def fictional_state(profile="aerobic-ceiling"):
+    """Fictional profiles and effects to exercise ranking changes, not physiological priors."""
+    if profile not in ("aerobic-ceiling", "higher-vlamax"):
+        raise ValueError("Unknown fictional profile.")
+    p = fictional()
+    rng = random.Random(83)
+    profile_values = {"aerobic-ceiling":(44,.25), "higher-vlamax":(54,.78)}
+    protocols = {"Long efforts":(60,0),"30/15s":(0,60),"Mixed format":(30,30)}
+    recovery = {"Higher HRV · lower stress":(1.10,3),
+                "Higher HRV · higher stress":(1.10,15),
+                "Lower HRV · lower stress":(.85,3),
+                "Lower HRV · higher stress":(.85,15)}
+    def state(origin, key, hrv):
+        test = str(origin-timedelta(days=2))
+        vo2,vla = profile_values[key]
+        return dict(protocol_id="fictional-lab-field-and-hrv",test_date=test,known_on=test,hrv_date=test,
+                    vo2_ml_kg_min=vo2,vlamax_mmol_l_s=vla,hrv_ratio=hrv,
+                    vo2_evidence="measured",vlamax_evidence="protocol_estimate")
+    patterns = list(itertools.product(profile_values,protocols.values(),recovery.values()))
+    blocks=[]
+    for i,(key,(long,micro),(ratio,strain)) in enumerate(patterns*4):
+        start=date(2020,1,1)+timedelta(days=32*i)
+        end=start+timedelta(days=27)
+        ex=end+timedelta(days=1)
+        # Arbitrary conditional effects intentionally reverse between fictional states.
+        expected = (long*.13+micro*.01 if key=="aerobic-ceiling" else micro*.14+long*.01)
+        delta = expected- .43*strain + (long-micro)*.14*(ratio-1) +rng.gauss(0,.65)
+        pre=252+rng.randrange(-7,8)
+        blocks.append(dict(start=str(start),end=str(end),before_date=str(start-timedelta(days=1)),
+                           after_date=str(ex),known_on=str(ex),before_id=f"phys-b{i}",after_id=f"phys-a{i}",
+                           before_w=pre,after_w=round(pre+delta,2),evidence_context_id=p["evidence_context_id"],
+                           verified=True,confounded=False, easy_min=490,threshold_min=50,high_min=60,
+                           high_strain_days=strain,state=state(start,key,ratio),
+                           intervals=dict(long_min=long,micro_min=micro)))
+    last=blocks[-1]
+    cutoff=date.fromisoformat(last["after_date"])+timedelta(days=3)
+    p.update(as_of=str(cutoff),history=blocks,current_state=state(cutoff,profile,1.10),
+             state_protocol_id="fictional-lab-field-and-hrv",
+             current_benchmark=dict(date=last["after_date"],known_on=last["known_on"],watts=last["after_w"],
+                                    evidence_context_id=p["evidence_context_id"],verified=True),
+             plans=[dict(name=k,easy_min=490,threshold_min=50,high_min=60,
+                         intervals=dict(long_min=v[0],micro_min=v[1])) for k,v in protocols.items()],
+             recovery_assumptions={k:dict(hrv_ratio=v[0],high_strain_days=v[1]) for k,v in recovery.items()})
+    return p
+
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input",type=Path,nargs="?")
     parser.add_argument("--fictional-input",action="store_true")
+    parser.add_argument("--profile", choices=("aerobic-ceiling", "higher-vlamax"))
     args=parser.parse_args()
-    bundle=json.loads(args.input.read_text()) if args.input else fictional()
+    if args.input and args.profile:
+        parser.error("Choose a local input or a fictional profile, not both.")
+    bundle=(json.loads(args.input.read_text()) if args.input else
+            fictional_state(args.profile) if args.profile else fictional())
     print(json.dumps(bundle if args.fictional_input else summarize(bundle),indent=2,allow_nan=False))
