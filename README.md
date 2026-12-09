@@ -40,7 +40,7 @@ See [related work](docs/related-work.md) for what current tools already do and w
 
 For curated cycling records, start with the [local evidence replay](docs/local-evidence-replay.md). Use the same toolchain to [compare predeclared checkpoints on the same scored dates](docs/local-evidence-replay.md#replay-several-predeclared-checkpoints). The examples are fictional; any real data stays outside the repository.
 
-For a runnable browser view, use the [local coaching test bench](docs/coach-dashboard.md).
+For a runnable browser view, use the [unified athlete lab](docs/unified-athlete-lab.md) in the [local coaching test bench](docs/coach-dashboard.md).
 It runs [history-based training scenarios](docs/training-scenarios.md), preserves the three matched-block examples, and reviews local JSON exports without uploading them. Start with the [race goal and limiter review](docs/goal-limiters.md) or [three-season planning view](docs/season-planning.md); the [calibration data map](docs/data-sources.md) separates reference sources from response-validation data.
 
 For post-test coaching review, see the [cycling test and block comparison](docs/cycling-decision.md).

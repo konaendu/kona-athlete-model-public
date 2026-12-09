@@ -10,6 +10,7 @@ from cycling_decision import build_report, design_revision
 from training_scenarios import summarize, fictional, fictional_state
 from goal_limiters import assess, demo_goal, LIMITERS
 from season_view import demo_seasons, render_seasons
+from athlete_lab import make_fictional, render_unified
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2_000_000
@@ -236,6 +237,8 @@ repeat the same late-effort benchmark and log completed dose, recovery and confo
 def render_report(payload, revision=None, fictional=False):
     if not isinstance(payload, dict):
         raise ValueError("Choose an analyzer session or a cycling evidence JSON object.")
+    if payload.get("kind") == "kona_unified_athletes_v1":
+        return render_unified(payload)
     if payload.get("kind") == "kona_season_plan_v1":
         return render_seasons(payload)
     if payload.get("kind") == "kona_goal_review_v1":
@@ -340,7 +343,7 @@ def dashboard_page(offline=False):
     demos = dict(zip(DEMOS, (case, mixed, thin)))
     buttons = "".join(f'<button type="button" data-demo="{key}" aria-pressed="{str(key=="signal").lower()}">{label}</button>'
                       for key, label in DEMOS.items())
-    buttons = ('<button type="button" data-demo="seasons" aria-pressed="true">Three seasons &amp; FTP</button>'
+    buttons = ('<button type="button" data-demo="seasons" aria-pressed="false">Three seasons &amp; FTP</button>'
                '<button type="button" data-demo="goal" aria-pressed="false">Goal &amp; limiters</button>'
                '<button type="button" data-demo="scenarios" aria-pressed="false">Training scenarios</button>'
                + buttons.replace('aria-pressed="true"', 'aria-pressed="false"'))
@@ -352,7 +355,8 @@ def dashboard_page(offline=False):
     i = buttons.index(marker, buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)) + len(marker)
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
-    views = '<div id="seasons">' + render_seasons(demo_seasons(),demo=True) + '</div>'
+    views = '<div id="unified">' + render_unified(make_fictional(),fiction=True) + '</div>'
+    views += '<div id="seasons" hidden>' + render_seasons(demo_seasons(),demo=True) + '</div>'
     views += '<div id="goal" hidden>' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
     views += '<div id="scenarios" hidden>' + render_scenarios(fixture, demo=True) + '</div>'
     views += "".join(f'<div id="{key}" hidden>{render_scenarios(fictional_state(mode),demo=title)}</div>'
@@ -364,18 +368,50 @@ def dashboard_page(offline=False):
                 '<label class="file">JSON export <input id="file" type="file" accept=".json,application/json"></label>'
                 '<label>Saved design digest (optional) <input id="digest" type="text" maxlength="64"></label>'
                 '<button id="load" type="button">Review local file</button>'
-                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, goal-review, or season-plan JSON. Processing stays on this computer.</p>')
+                '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, goal-review, season-plan, or unified athlete JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
 <style>{STYLE}</style></head><body><main>
 <header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
 <p>Compare what was done with what changed. See when the evidence supports another check, not a stronger claim.</p></header>
-<nav class="controls" aria-label="Fictional demonstration">{buttons}</nav>
+<nav class="controls" aria-label="Primary view"><button type="button" data-demo="unified" aria-pressed="true">Athlete dashboard</button>
+<details><summary>Earlier test and evidence views</summary>{buttons}</details></nav>
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["unified","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+function refreshLab(node) {{
+  const lab = node.closest("[data-athlete-lab]");
+  if (!lab) return;
+  const chosen = lab.querySelector("[data-lab-athlete]").value;
+  for (const profile of lab.querySelectorAll("[data-lab-profile]")) {{
+    profile.hidden = profile.dataset.labProfile !== chosen;
+    const selected = profile.querySelector("[data-lab-plan-choice]").value;
+    const hours = profile.querySelector("[data-lab-hours]");
+    const hard = profile.querySelector("[data-lab-hard]");
+    for (const plan of profile.querySelectorAll("[data-lab-plan]")) {{
+      plan.hidden = plan.dataset.labPlan !== selected;
+      const cap = hours.value === "" ? null : Number(hours.value);
+      const warning = plan.querySelector("[data-lab-time-warning]");
+      const intensityCap = hard.value === "" ? null : Number(hard.value);
+      const invalid = (cap !== null && (!Number.isFinite(cap) || cap < 0 || cap > 36)) ||
+        (intensityCap !== null && (!Number.isInteger(intensityCap) || intensityCap < 0 || intensityCap > 7));
+      const blockedTime = cap !== null && cap < Number(plan.dataset.weeklyPeak);
+      const blockedLoad = intensityCap !== null && intensityCap < Number(plan.dataset.hardPeak);
+      const blocked = blockedTime || blockedLoad;
+      warning.hidden = !(invalid || blocked);
+      warning.textContent = invalid ? "Enter 0–36 available hours and 0–7 whole hard days, or leave blank." :
+        "This path needs up to " + plan.dataset.weeklyPeak + " hours and " + plan.dataset.hardPeak +
+        " hard days per week. The charts are withheld under the entered cap.";
+      plan.querySelector("[data-lab-results]").hidden = (invalid || blocked);
+    }}
+  }}
+}}
+document.addEventListener("input", e => {{
+  if (e.target.matches("[data-lab-hours], [data-lab-hard]")) refreshLab(e.target);
+}});
 document.addEventListener("change", e => {{
+  if (e.target.matches("[data-lab-athlete], [data-lab-plan-choice]")) refreshLab(e.target);
   if (!e.target.matches("[data-recovery-choice]")) return;
   const view = e.target.closest("[data-recovery-view]");
   view.querySelectorAll("[data-recovery-case]").forEach(n => n.hidden = n.dataset.recoveryCase !== e.target.value);
@@ -404,7 +440,7 @@ if (load) load.onclick = async () => {{
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";
-    show("seasons");
+    show("unified");
     status.textContent = "Import not loaded. " + error.message;
   }} finally {{ load.disabled = false; }}
 }};

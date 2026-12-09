@@ -94,3 +94,13 @@ change feature was used at prediction time. No hyperparameter selection.
 Compare to zero and fold mean on the exact same pairs. This small independent
 outcome trial does not score the Kona 20-minute model or establish an effect
 of prescribing a different plan, and cannot be propagated across seasons.
+
+**Multisport endpoint candidate, not yet imported:** the
+[Seffrin et al. IRONMAN split and transition compilation](https://doi.org/10.3390/sci8090265)
+documents ~2.7 million 70.3/full records; use only aggregate plausibility
+checks for split sums, transition coverage, distance and course differences
+after rights and privacy review. The
+[de-identified v3 release](https://doi.org/10.5281/zenodo.22097794)
+does not pair verified training, lab physiology or a lawful longitudinal
+rider identity. Do not reidentify or link bibs/names, and do not learn a
+training-response rule from finish results.
