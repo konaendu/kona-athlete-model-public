@@ -71,6 +71,45 @@ def analyzer_input(session):
     }
 
 
+def review_ramp_stages(ramp, evidence):
+    """Check declared fixed stages without upgrading the original evidence."""
+    if not ramp:
+        return {"status": "not_supplied", "missing": [], "issues": []}
+    required = ("date", "protocol_id", "start_w", "step_w", "step_seconds",
+                "last_completed_w")
+    missing = [key for key in required if key not in ramp]
+    attempted = ramp.get("attempted_w")
+    elapsed = ramp.get("attempted_seconds")
+    if attempted is not None and elapsed is None:
+        missing.append("attempted_seconds")
+    if elapsed is not None and attempted is None:
+        missing.append("attempted_w")
+    complete = ramp.get("last_completed_w")
+    start, step, duration = (ramp.get(k) for k in ("start_w", "step_w", "step_seconds"))
+    issues = []
+    # Exactly matched stages only. Do not infer the start or apply a device default.
+    if start is not None:
+        for key, watts in (("last_completed", complete), ("attempted", attempted)):
+            if watts is not None:
+                index = (watts - start) / step if step is not None else None
+                if watts < start or (index is not None and
+                                    not math.isclose(index, round(index), abs_tol=1e-6, rel_tol=0)):
+                    issues.append(key + "_not_on_declared_stage_grid")
+    if None not in (complete, attempted, duration, elapsed):
+        if elapsed < duration and complete == attempted:
+            issues.append("partial_stage_marked_completed")
+        elif elapsed >= duration and complete < attempted:
+            issues.append("full_attempt_not_marked_completed")
+    if (complete is not None and attempted is not None and step is not None and
+            attempted > complete and
+            not math.isclose(attempted - complete, step, abs_tol=1e-6, rel_tol=0)):
+        issues.append("attempt_is_not_next_stage")
+    status = ("inconsistent" if issues else "incomplete" if missing else
+              "consistent_trace_labeled" if evidence == "trace_verified" else
+              "consistent_unverified")
+    return {"status": status, "missing": missing, "issues": issues}
+
+
 def longer_effort_check(record, efforts, curve):
     """Compare a later fresh effort with the unchanged two-point fit."""
     if record is None:
@@ -174,6 +213,7 @@ def test_profile(data):
             curve = {"status": "illustrative_unverified_pair", "cp_w": cp, "w_prime_j": w_prime}
     return {"source": source, "mass_kg": mass, "session_date": data.get("session_date"),
             "ftp_reference_w": ftp, "ramp": ramp, "ramp_evidence": ramp_status,
+            "ramp_stage_review": review_ramp_stages(ramp, ramp_status),
             "efforts": efforts, "short_curve": curve,
             "longer_effort_check": longer_effort_check(data.get("longer_effort"), efforts, curve),
             "vo2max": "not_estimated_here",
@@ -336,9 +376,16 @@ def coach_summary(report):
     if profile:
         ramp = profile["ramp"]
         if ramp:
-            lines.append("Ramp (" + profile["ramp_evidence"] + "): " + "; ".join(
-                f"{key}={value}" for key, value in ramp.items()
-                if key in ("last_completed_w", "attempted_w", "attempted_seconds")) + ".")
+            observed = "; ".join(f"{key}={value}" for key, value in ramp.items()
+                                 if key in ("last_completed_w", "attempted_w", "attempted_seconds"))
+            if observed:
+                lines.append("Ramp (" + profile["ramp_evidence"] + "): " + observed + ".")
+            review = profile["ramp_stage_review"]
+            lines.append("Ramp stage record: " + review["status"].replace("_", " ") + ".")
+            for label in ("issues", "missing"):
+                if review[label]:
+                    lines.append(f"Ramp {label}: " +
+                                 ", ".join(x.replace("_", " ") for x in review[label]) + ".")
         short = profile["short_curve"]
         if "cp_w" in short:
             lines.append(f"Short-effort fit: {short['cp_w']:.1f} W CP and "

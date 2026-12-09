@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from cycling_decision import build_report, design_revision, test_profile
+from cycling_decision import build_report, coach_summary, design_revision, test_profile
 
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "cycling-blocks-fictional.json"
@@ -40,6 +40,50 @@ class CyclingDecisionTests(unittest.TestCase):
         self.assertIsNone(result["efforts"]["p3"]["date"])
         self.assertNotIn("last_completed_w", result["ramp"])
         self.assertIsNone(result["ftp_reference_w"])
+
+    def test_stage_review_distinguishes_trace_labels_reports_and_attempts(self):
+        test = {"kind": "kona_cycling_test_v1", "ramp": {
+            "date": "2025-01-01", "protocol_id": "fictional-ramp", "start_w": 100,
+            "step_w": 25, "step_seconds": 30, "last_completed_w": 350,
+            "attempted_w": 375, "attempted_seconds": 10, "evidence": "trace_verified"}}
+        profile = test_profile(test)
+        self.assertEqual(profile["ramp_stage_review"], {
+            "status": "consistent_trace_labeled", "missing": [], "issues": []})
+        self.assertEqual(profile["vo2max"], "not_estimated_here")
+        test["ramp"]["evidence"] = "reported"
+        self.assertEqual(test_profile(test)["ramp_stage_review"]["status"], "consistent_unverified")
+        test["ramp"].update(last_completed_w=375, attempted_seconds=30)
+        self.assertEqual(test_profile(test)["ramp_stage_review"]["status"], "consistent_unverified")
+
+    def test_stage_review_preserves_incomplete_analyzer_input(self):
+        profile = test_profile({"kind": "kona_studio_session", "schema": 2, "demo": False,
+                                "fields": {"ramp": "375", "seconds": "12", "date": "2025-01-01"}})
+        self.assertEqual(profile["ramp_stage_review"]["status"], "incomplete")
+        self.assertIn("last_completed_w", profile["ramp_stage_review"]["missing"])
+        self.assertIn("start_w", profile["ramp_stage_review"]["missing"])
+        self.assertNotIn("last_completed_w", profile["ramp"])
+        self.assertEqual(profile["ramp_evidence"], "entered_unverified")
+
+    def test_stage_review_flags_inconsistent_fixed_step_records(self):
+        base = {"date": "2025-01-01", "protocol_id": "fictional-ramp", "start_w": 100,
+                "step_w": 25, "step_seconds": 30, "last_completed_w": 350,
+                "attempted_w": 375, "attempted_seconds": 15}
+        for delta, flag in (
+            ({"attempted_w": 377}, "attempted_not_on_declared_stage_grid"),
+            ({"last_completed_w": 99}, "last_completed_not_on_declared_stage_grid"),
+            ({"attempted_w": 400}, "attempt_is_not_next_stage"),
+            ({"attempted_w": 350}, "partial_stage_marked_completed"),
+            ({"attempted_seconds": 30}, "full_attempt_not_marked_completed"),
+        ):
+            with self.subTest(delta=delta):
+                r = build_report({"test": {"kind": "kona_cycling_test_v1", "ramp": {**base, **delta}}})
+                review = r["cycling_test"]["ramp_stage_review"]
+                self.assertEqual(review["status"], "inconsistent")
+                self.assertIn(flag, review["issues"])
+                self.assertIn("Ramp stage record: inconsistent.", coach_summary(r))
+        r = test_profile({"kind": "kona_cycling_test_v1",
+                          "ramp": {k: v for k, v in base.items() if k != "attempted_seconds"}})
+        self.assertEqual(r["ramp_stage_review"]["missing"], ["attempted_seconds"])
 
     def test_short_efforts_cannot_hide_incompatible_or_ordinary_evidence(self):
         test = self.case["test"]
