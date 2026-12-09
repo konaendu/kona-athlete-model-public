@@ -373,7 +373,7 @@ def dashboard_page(offline=False):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
 <style>{STYLE}</style></head><body><main>
 <header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
-<p>Compare what was done with what changed. See when the evidence supports another check, not a stronger claim.</p></header>
+<p>Start with what’s holding the athlete back. Pick a training stimulus, then check whether it helped.</p></header>
 <nav class="controls" aria-label="Primary view"><button type="button" data-demo="unified" aria-pressed="true">Athlete dashboard</button>
 <details><summary>Earlier test and evidence views</summary>{buttons}</details></nav>
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>

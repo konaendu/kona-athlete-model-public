@@ -57,3 +57,31 @@ Local JSON: use `athlete_lab.make_fictional()` as the shape for
 `kona_unified_athletes_v1`. The local browser accepts it under Review local file.
 Individual rows stay local. The public repository and private hosted demo have
 only generated examples, not real wearable, athlete, or identifiable results.
+
+## Start with the training decision
+
+The dashboard now leads with **specificity, recoverable overload, adaptation
+versus readiness, and the athlete's observed response**. It asks what is
+limiting the event, what observations support the hypothesis, what else
+could explain the same pattern, and which training change to try first.
+Each route names the stimulus, rationale, matched check, and the observation
+that would make a coach change course. For example, check breathing and
+movement in the novice swimmer, not FTP. For a rider with a confirmed fresh
+short-power gap, compare long aerobic intervals or short intervals as a
+replacement rather than adding another hard day. For a late fade, hold
+preload intensity/duration, fueling and cooling constant before claiming
+a durability or metabolic limitation.
+
+These are examples of **coaching reasoning**, not a trained route selector.
+[Interval intensity and duration](https://pubmed.ncbi.nlm.nih.gov/21812820/),
+an [effort-matched short/long interval comparison](https://pubmed.ncbi.nlm.nih.gov/24382021/),
+and [experimental intensity-specific durability work](https://pmc.ncbi.nlm.nih.gov/articles/PMC11235642/)
+inform the test choices, not individual predicted effects. No winner is
+assigned by a group mean or a VLamax label.
+
+Optional local field: `coaching_review` has `limiter`, `evidence`,
+`alternative` and `first`, plus exactly one ordered `routes` entry per existing
+scenario with `name`, `stimulus`, `why`, `retest` and `switch`. If missing,
+the app does not infer athlete-specific physiology or a route. The already
+implemented hypothetical watts and race arithmetic are collapsed below the
+training decision and are not produced by it.
