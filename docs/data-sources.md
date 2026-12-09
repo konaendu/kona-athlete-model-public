@@ -34,3 +34,63 @@ that these datasets have been imported or validate Kona's recommendations.
    recovery/constraints, and comparable outcome** on the same athlete.
    Prospective blocks and logged coach decisions are needed before showing a
    calibrated chance of response or ranking otherwise unidentifiable plans.
+
+## Verified acquisition pass (December 9)
+
+- **GoldenCheetah:** retrieved 1,400 samples in 14 systematically spaced
+  windows of 100 from the publisher API, spanning 14 activities and 14
+  contributors. Power was present in 900 rows (634 positive values); HR and
+  cadence each appeared in 1,200. Zeros and nulls are distinct. This is a
+  transport/schema smoke check, not a representative sample. The time-series
+  API reports roughly 13.3 billion rows. Next pull should use an athlete-level
+  activity index and select power/time/cadence/HR only, not a bulk mirror.
+- **Graded lab tests:** pulled the exact Zenodo v2 archive. The authors report
+  835 test files: 285 cycling, 284 running, 266 rowing/kayaking; an additional
+  workbook indexes them. Stages are three minutes, not the Kona field ramp.
+  The record metadata says CC BY 4.0 but its description says research and
+  education; keep the archive out of the product and confirm reuse terms
+  before commercial modeling or redistribution.
+- **PhysioNet cycle-ergometer:** pulled the provider’s beat-aligned test file
+  (52,062 rows, 18 IDs). Power, oxygen uptake and RR intervals support unit
+  and test-parser verification. The participants were adolescent athletes;
+  do not average them into a reference cohort for adult FTP.
+- **[Train2Adapt](https://doi.org/10.5281/zenodo.15115940):** retrieved and
+  checked the exact CC BY 4.0 archive. [Vos et al.](https://doi.org/10.1080/08839514.2025.2565167)
+  measured 4 km time-trial power before and after 12 weeks in recreational
+  cyclists. It tests whether we can predict a short intervention outcome;
+  it does not validate late-effort watts or FTP over three seasons. Keep
+  full-block training/stress summaries out of any start-of-block forecast.
+
+No individual data is stored in this repository or the hosted test bench.
+The season view remains a planning tool: these sources do not provide
+validated three-season FTP responses to a change in available training time.
+
+### Train2Adapt external check: baseline-only 12-week outcome
+
+Exact Zenodo archive 15115940 (CC BY 4.0), MD5
+`9f81b4c83fa55ba3f839ba925f189812`. Both pre/post tables have 27 complete
+matches by a unique rider code; no row-order match. The endpoint is change
+in 4 km mean power in W/kg, normalized with the body mass at each test.
+Source files only; no data rows or author executable code added here.
+Baseline cohort means, 4.085 W/kg and 52.653 mL/kg/min VO₂max, reconcile with
+the publication. The observed group mean change was +0.0763 W/kg
+(sample SD 0.1785). It is neither an individual forecast nor an FTP gain.
+
+| Fixed leave-one-rider-out comparison (same 27 riders) | MAE, W/kg |
+|---|---:|
+| No change | 0.140940 |
+| Mean change of training-fold riders | 0.131550 |
+| Baseline-only ridge | 0.139902 |
+
+Before opening outcomes, the gate required lower MAE than **both** simple
+baselines. The ridge did not pass. For reproducibility: features were the
+starting 4 km W/kg and measured baseline VO₂max (raw mL/min divided by
+baseline kg). Within each training fold center and scale by population SD,
+center training labels, and compute
+`beta = solve(Z.T @ Z + 4 * I, Z.T @ (y - mean(y)))`.
+Add the training-label mean to the held-out standardized prediction. No
+arm indicator, completed load, full-block stress/adherence, post result, or
+change feature was used at prediction time. No hyperparameter selection.
+Compare to zero and fold mean on the exact same pairs. This small independent
+outcome trial does not score the Kona 20-minute model or establish an effect
+of prescribing a different plan, and cannot be propagated across seasons.
