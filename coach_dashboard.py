@@ -46,6 +46,17 @@ padding:2px 8px;border-radius:12px;font-weight:680}.no{color:#894610}.error{colo
 .bar span:nth-child(1){background:#417b9f}.bar span:nth-child(2){background:#2f896e}
 .bar span:nth-child(3){background:#b8cbd0}
 [hidden]{display:none!important}code{overflow-wrap:anywhere}
+[data-athlete-lab] select,[data-athlete-lab] input{display:block;width:100%;min-width:0;min-height:44px;
+  margin-top:4px;font:inherit;color:#133d49;background:white;border:1px solid #8baab1;border-radius:8px;padding:6px 8px}
+[data-lab-controls]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+[data-lab-controls] label{min-width:0}
+[data-lab-controls] p{grid-column:1/-1}
+[data-lab-profile] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.checkpoint-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0;text-align:center}
+.checkpoint-values dt{font-size:.75rem;color:#46626e}
+.checkpoint-values dd{margin:0;font-size:.85rem;font-variant-numeric:tabular-nums;font-weight:680}
+@media(max-width:700px){[data-lab-controls],[data-lab-profile] .grid{grid-template-columns:minmax(0,1fr)}}
+
 @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px 12px 28px}td,th{padding:7px}header{border-radius:17px}.panel{padding:15px}}
 """
 
