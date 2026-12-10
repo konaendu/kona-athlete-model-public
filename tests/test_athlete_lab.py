@@ -52,3 +52,17 @@ class AthleteLabTests(unittest.TestCase):
         self.assertGreater(r["total"],3)
         self.assertIsNone(r["state"]["ftp_w"])
         self.assertIsNone(r["splits"])
+
+    def test_fictional_later_season_cap_withholds_only_the_infeasible_checkpoint(self):
+        # A feasible start does not create extra availability after a shift change.
+        data = make_fictional()
+        route = data["athletes"][0]["scenarios"][0]
+        route["seasons"][1]["available_hours"] = 1
+        checks = prepare(data)[0]["plans"][0]["seasons"]
+        self.assertEqual([s["splits"] is not None for s in checks], [True, False, True])
+        self.assertEqual(checks[1]["flags"], ["Over total weekly time"])
+        self.assertIsNone(checks[1]["state"]["ftp_w"])
+        page = render_unified(data, fiction=True)
+        self.assertIn('<dt>S2</dt><dd aria-label="Not available">—</dd>', page)
+        self.assertIn("Over total weekly time", page)
+        self.assertIn("Conditional race splits by season", page)

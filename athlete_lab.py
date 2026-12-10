@@ -208,6 +208,12 @@ def trend(label, unit, values, decimals=0):
     observed=[v for v in values if v is not None]
     if not observed:
         return f'<section class="panel"><h3>{esc(label)}</h3><p>Not supplied. No values inferred.</p></section>'
+    readout = []
+    for name, value in zip(("Start", "S1", "S2", "S3"), values):
+        display = ("—" if value is None else pretty_time(value*60) if unit == "h:mm:ss"
+                   else f"{value:.{decimals}f}")
+        value_label = ' aria-label="Not available"' if value is None else ""
+        readout.append(f'<div><dt>{name}</dt><dd{value_label}>{display}</dd></div>')
     minimum,maximum=min(observed),max(observed)
     pad=max((maximum-minimum)*.22,10**(-decimals))
     low,high=minimum-pad,maximum+pad
@@ -228,7 +234,9 @@ def trend(label, unit, values, decimals=0):
               for i,s in enumerate(("Start","S1","S2","S3"))]
     return (f'<section class="panel"><h3>{esc(label)}</h3><p class="kicker">{esc(unit)}</p>'
             f'<svg width="100%" viewBox="0 0 355 123" role="img" aria-label="{esc(label)} by season" '
-            'style="font:12px system-ui;fill:#23434a">'+"".join(nodes)+"</svg></section>")
+            'style="font:12px system-ui;fill:#23434a">'+"".join(nodes)+"</svg>"
+            '<dl class="checkpoint-values" aria-label="Checkpoint values">'
+            +"".join(readout)+"</dl></section>")
 
 
 def render_power(result, *, fiction=False):
@@ -333,7 +341,7 @@ from those inputs; the training evidence above does not generate the dashed line
 <details><summary>Other useful checks</summary><ul>{intro_details}</ul></details></section>
 {render_review(a["coaching"],fiction=fiction)}
 {render_power(a["power"],fiction=fiction)}
-<section class="controls"><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
+<section class="controls" data-lab-controls><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
 <label>Weekly hours available (optional cap)
 <input type="number" min="0" max="36" step="0.5" placeholder="Use scenario limits" data-lab-hours></label>
 <label>Hard days available (optional cap)

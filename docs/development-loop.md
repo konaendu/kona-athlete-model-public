@@ -38,3 +38,23 @@ Each iteration starts from current main. Run the unit tests, stress tests and th
 **First useful milestone:** a coach can run a reproducible 20-minute cycling replay on consented local data and see the forecast, its evidence, baseline comparison and reasons to abstain. Before adding training-response features, demonstrate repeatable improvement over both simple baselines on multiple unseen checkpoints spanning more than one athlete or independent series. Freeze eligibility and minimum evidence in the [paired pilot plan](paired-pilot.md) before scoring.
 
 **End condition for the build loop:** a coach-reviewable model has passed that forecast gate and a prospective shadow pilot in which it records the recommended and actual choice, completed work, and a repeatable next benchmark. It must expose uncertainty and never claim a causal advantage from observational replay. If better choices have not been demonstrated, label the model as decision support and say so. Report what passed and what did not; do not graduate it to automatic prescriptions.
+
+## December 10 dashboard iteration
+
+- Baseline: d6dc4b3, 98 unit tests. The unified bench placed scenario
+  and cap controls in a wrapping flex row and put exact annual values
+  only inside a scaled SVG. The revised view uses one column at narrow
+  widths, gives the athlete/scenario inputs 44px minimum height, and adds
+  readable text values under the fitness and race illustrations. No
+  simulation math or frozen validation gate changed.
+- Expected and observed for the fictional mid-plan shift change: Season 1
+  and 3 remain illustrative; Season 2 exceeds its entered hours and yields
+  neither fitness nor race projections. The missing text value shows a dash;
+  workload and review evidence remain visible. The local GET, fictional
+  import POST, generated HTML, route-switch/cap/clear script behavior
+  (DOM stubs), 99 unit tests and four stress checks passed.
+- Desktop and 390/320px layout rules were inspected but not browser-rendered
+  in this run: the Chromium binary was not available. Next check: run the full
+  athlete → route → limiter → fitness/race walkthrough at all three widths,
+  including file import, long select labels, text-value wrapping and narrow
+  table scrolling. Source screen: [graded lab ramp](data-sources.md).
