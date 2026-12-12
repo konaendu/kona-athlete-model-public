@@ -311,8 +311,9 @@ def render_unified(payload, *, fiction=False):
             result.append(f"""
 <div data-lab-plan="{j}" data-weekly-peak="{peak:g}" data-hard-peak="{hardpeak:g}" {"hidden" if j else ""}>
 {decision}
-<section class="panel decision">{summary}<p><strong>Practical check:</strong> {esc(budget_note)}</p>
-<p data-lab-time-warning class="no" hidden></p></section>
+<section class="panel decision">{summary}
+<p{"" if first_season["flags"] else " data-lab-fit"}><strong>Practical check:</strong> {esc(budget_note)}</p>
+<p data-lab-time-warning role="status" class="no" hidden></p></section>
 <div data-lab-results>
 <section class="panel decision"><p class="kicker">Illustration · not a fitness forecast</p>
 <h2>Fitness checkpoints and race splits</h2>
@@ -322,11 +323,11 @@ including {pretty_time(t0["transitions"])} transitions.</p>
 from those inputs; the training evidence above does not generate the dashed lines.</p></section>
 <div class="grid">{graph}</div>
 <section class="panel"><h3>Conditional race splits by season</h3>
-<div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
+<div class="table" tabindex="0" aria-label="Conditional race splits"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
 <tbody>{"".join(split_rows)}</tbody></table></div></section>
 <section class="panel"><h2>Training hours and season checkpoints</h2>
 <p>Change one lever at a time. Compare what the athlete completed against how they responded.</p>
-<div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
+<div class="table" tabindex="0" aria-label="Training hours and season checkpoints"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
 <th>What to check</th></tr></thead>
 <tbody>{"".join(lines)}</tbody></table></div></section>
 </div></div>""")

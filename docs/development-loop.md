@@ -58,3 +58,23 @@ Each iteration starts from current main. Run the unit tests, stress tests and th
   athlete → route → limiter → fitness/race walkthrough at all three widths,
   including file import, long select labels, text-value wrapping and narrow
   table scrolling. Source screen: [graded lab ramp](data-sources.md).
+
+## December 12 rendered dashboard check
+
+At 320 CSS pixels both main (`d6dc4b3`) and the first draft (`488edcd`)
+needed 371 pixels of page width. The file picker overflowed and the draft
+cut off long selections. An entered cap could hide the charts while the
+original fit message stayed visible. The revised page fits 320 pixels,
+wraps the selected names and hides that message while the cap blocks
+the route. Wide tables have their own keyboard scrolling and a visible hint.
+
+To repeat, run `python3 coach_dashboard.py` with the fictional examples.
+In Chromium 133 we checked all five profiles and three routes each at
+1440 × 1000, 390 × 844, 320 × 800 and 640 × 480 CSS pixels at scale 2
+(effective 200% reflow on 1280 × 960). Use Tab and the arrow keys to select
+the endurance rider and short intervals. Check the limiter, next test,
+fitness and race values against the text below each chart. Enter one hour,
+clear it, then try zero hard days. Each cap should explain the block and
+clearing it should restore the illustration. In the fictional Season 2
+import regression only S2 should be blank. These are browser checks on
+fictional assumptions. The frozen forecast criteria are unchanged.
