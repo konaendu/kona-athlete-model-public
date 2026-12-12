@@ -1,0 +1,90 @@
+<section id="planner" aria-labelledby="planner-title" data-role="coach">
+  <div class="season-top">
+    <div>
+      <p class="season-tag">Fictional athlete · 11 Dec 2026</p>
+      <h1 id="planner-title">Maya’s 70.3 season</h1>
+    </div>
+    <div class="role-choice" role="group" aria-label="View as">
+      <button type="button" data-role-choice="coach" aria-pressed="true">Coach</button>
+      <button type="button" data-role-choice="athlete" aria-pressed="false">Athlete</button>
+    </div>
+  </div>
+  <section class="race-goal">
+    <svg viewBox="0 0 540 172" aria-hidden="true" fill="none" stroke="#a6ebd5">
+      <circle cx="398" cy="92" r="55" fill="#a6ebd5" opacity=".36" stroke="none"/>
+      <path d="M0 152 130 108 190 121 303 42 413 122 483 83 550 104 V174 H0Z" fill="#a6ebd5" opacity=".35"/>
+      <path d="M0 142 130 98 190 111 303 32 413 112 483 73 550 94 M0 156 130 112 190 125 303 46 413 126 483 87 550 108 M0 170 130 126 190 139 303 60 413 140 483 101 550 122"/>
+    </svg>
+    <div>
+      <p class="season-tag">A race · Coast 70.3 · 20 June 2027</p>
+      <h2>Run evenly off the bike</h2>
+      <p>After the same ride, Maya’s goal is to finish a 30-minute run within 10 seconds per km of her opening pace. Her coach compares the first and last 10 minutes.</p>
+    </div>
+    <div class="pace">
+      <p class="season-tag" id="latest-test"></p>
+      <div><strong id="latest-gap"></strong> slower</div>
+      <p id="gap-note"></p>
+    </div>
+  </section>
+  <a id="week-shortcut" href="#week-title"><span id="week-preview"></span><b>View week ↓</b></a>
+  <section class="season-sheet timeline">
+    <div class="line">
+      <h2>Season map</h2>
+      <p class="subtle">22 Jun 2026 – 20 Jun 2027 · 52 weeks</p>
+    </div>
+    <div class="path-options coach-only" role="group" aria-label="Compare season drafts">
+      <button type="button" data-path="0" aria-pressed="true"><b>Current schedule</b><span id="path-base"></span></button>
+      <button type="button" data-path="1" aria-pressed="false"><b>If Saturdays open up</b><span id="path-extra"></span></button>
+    </div>
+    <p id="path-note" class="subtle"></p>
+    <div class="year-chart">
+      <div class="week-bars" aria-hidden="true"></div>
+      <input type="range" id="week-slider" min="1" max="52" value="25" aria-label="Explore training weeks">
+    </div>
+    <div class="line chart-key">
+      <span><span><i class="marker plan"></i>Draft hours</span> <span><i class="marker actual"></i>Logged</span> <span><i class="marker active"></i>Selected week</span></span>
+      <span id="week-peak"></span>
+    </div>
+    <div class="phase-list" role="group" aria-label="Jump to a training block"></div>
+    <div class="line block-info"><b id="phase-summary"></b><span id="phase-dates"></span></div>
+    <details class="milestone-jump"><summary>Jump to a test, recovery or travel week</summary>
+      <div id="milestones"></div>
+    </details>
+  </section>
+  <section class="season-sheet" aria-labelledby="week-title">
+    <div class="line">
+      <div><p class="season-tag" id="week-number"></p><h2 id="week-title" tabindex="-1"></h2></div>
+      <div class="week-nav">
+        <button type="button" id="earlier" aria-label="Previous week">←</button>
+        <select aria-label="Calendar week" id="choose-week"></select>
+        <button type="button" id="later" aria-label="Next week">→</button>
+        <button type="button" id="checkin">Check-in week</button>
+      </div>
+    </div>
+    <div class="week-decision"><h3 id="choice"></h3><p id="why"></p></div>
+    <div class="weekly-data"></div>
+    <div class="week-grid" role="list" aria-label="Seven-day calendar"></div>
+    <p id="week-notes" class="subtle"></p>
+    <div class="line load-row" id="allocation"></div>
+    <p id="coach-check"></p>
+    <p id="next"></p>
+  </section>
+  <section class="season-sheet coach-only" aria-label="Block evidence">
+    <p class="season-tag" id="reason-tag"></p>
+    <h2>Why this block?</h2>
+    <dl class="evidence-grid" id="review"></dl>
+    <details id="sources"><summary>Inspect the tests and local import example</summary>
+      <div id="source-data"></div>
+      <p><b>Mock import only.</b> The demo reads normalized fictional rows. The proposed local route pairs exported Garmin or TrainingPeaks FIT recordings with analyzer test JSON. FIT decoding and account sync are unavailable.</p>
+      <p>Planning records stay separate from completed recordings. Measured laps are compared only when the protocol matches. No calibrated forecast is available. Season performance, race time and physiological changes are unestimated.</p>
+    </details>
+  </section>
+  <section class="season-sheet commitment">
+    <p class="season-tag">Maya’s commitment · 19 Jun 2026</p>
+    <p>“I can do eight hours across all three sports, keep Mondays free and protect a three-hour Saturday. Two hard days at most. Travel and shifts take priority.”</p>
+    <p class="subtle">Maya confirms availability. Her coach approves changes. This preview saves nothing and sends no workouts or alerts.</p>
+  </section>
+  <p class="subtle footnote">Last checked 11 Dec 2026 · No newer data</p>
+  <p role="status" class="sr-only" aria-atomic="true" aria-live="polite"></p>
+  <noscript>Enable JavaScript to explore this fictional season.</noscript>
+</section>

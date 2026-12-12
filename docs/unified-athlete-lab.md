@@ -1,11 +1,11 @@
 # Unified athlete lab
 
-Run `python3 coach_dashboard.py`. The first screen has five fictional
+Run `python3 coach_dashboard.py` and open **More demos → Athlete dashboard**. This separate view has five fictional
 athletes with different backgrounds, event distances, evidence gaps and
 weekly constraints. Select an athlete, then a training scenario. The
 weekly-hours input checks proposed plans against the available time. It
 does not optimize a plan, generate watts, or assert that a schedule is safe.
-The previous focused screens remain under **Earlier test and evidence views**.
+The previous focused screens remain under **More demos**.
 
 ## Three separate layers
 

@@ -1,5 +1,14 @@
 # Kona Athlete Model
 
+## Try the fictional season planner
+
+Run `python3 coach_dashboard.py --demo-html Kona-Season-Lab.html` and open the
+file in a browser. The offline demo opens on Maya’s 52-week 70.3 plan.
+Compare the original week to a proposed adjustment, switch to Athlete,
+then explore what a longer Saturday would allow. The **Bike example**
+uses a separate rider. **More demos** contains the earlier research views.
+[Walkthrough, assumptions and validation](docs/season-walkthrough.md).
+
 **Can ordinary training data tell us which coaching decision to make next?**
 
 The goal is to learn from the workouts an athlete actually does, not just the rare days with a perfect test. First, test whether ordinary training data improves predictions of a comparable effort. Later, compare coaching choices like adding easy volume, swapping some for subthreshold work, or holding steady, then check whether the chosen plan moved the athlete toward their goal.
@@ -60,7 +69,7 @@ No athlete data, logins, or live training integrations are in this repository. T
 
 ### Compare next-block strategies under a time budget
 
-The local test bench now has a **Compare training strategies** view. It keeps
+The local test bench now has a **Bike example** view. It keeps
 the athlete's comparable power benchmark visible, shows nearby historical
 blocks, gates against baselines, and compares feasible training choices under
 different recovery assumptions. Run `python3 coach_dashboard.py` or generate

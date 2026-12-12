@@ -10,7 +10,8 @@ from cycling_decision import build_report, design_revision
 from training_scenarios import summarize, fictional, fictional_state
 from budget_review import budget_review, budget_page, BUDGET_STYLE, BUDGET_SCRIPT, ordering_note
 from goal_limiters import assess, demo_goal, LIMITERS
-from season_view import demo_seasons, render_seasons
+from season_view import calendar_components, demo_seasons, render_seasons
+from season_plan import season
 from athlete_lab import make_fictional, render_unified
 
 ROOT = Path(__file__).resolve().parent
@@ -381,7 +382,8 @@ def dashboard_page(offline=False):
     i = buttons.index(marker, buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)) + len(marker)
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
-    views = '<div id="unified">' + render_unified(make_fictional(),fiction=True) + '</div>'
+    views, season_style, season_script, fixture_json = calendar_components(season())
+    views += '<div id="unified" hidden>' + render_unified(make_fictional(),fiction=True) + '</div>'
     views += '<div id="strategy" hidden>' + budget_review() + '</div>'
     views += '<div id="seasons" hidden>' + render_seasons(demo_seasons(),demo=True) + '</div>'
     views += '<div id="goal" hidden>' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
@@ -402,18 +404,24 @@ def dashboard_page(offline=False):
                 '<button id="load" type="button">Review local file</button>'
                 '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, goal-review, season-plan, or unified athlete JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
-<style>{STYLE}{BUDGET_STYLE}</style></head><body><main>
-<header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
-<p>Start with what’s holding the athlete back. Pick a training stimulus, then check whether it helped.</p></header>
-<nav class="controls" aria-label="Primary view"><button type="button" data-demo="unified" aria-pressed="true">Athlete dashboard</button>
-<button type="button" data-demo="strategy" aria-pressed="false">Compare training strategies</button>
-<details><summary>Earlier test and evidence views</summary>{buttons}</details></nav>
-<section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Season planner</title>
+<style>{STYLE}{BUDGET_STYLE}{season_style}</style></head><body><main>
+<div class="kona-bar">
+<div class="kona-mark"><svg viewBox="0 0 40 34" width="38" height="32" aria-hidden="true">
+<circle cx="28" cy="10" r="8" fill="#dc752d"/><path d="M1 27 15 6l9 13 5-6 10 14H1Z" fill="#146356"/>
+<path d="M0 31 Q10 27 20 31T40 31" stroke="#146356" stroke-width="2" fill="none"/></svg>KONA ENDURANCE</div>
+<nav aria-label="Primary view"><button type="button" data-demo="planner" aria-pressed="true">Season plan</button>
+<button type="button" data-demo="strategy" aria-pressed="false" title="Compare training strategies">Bike example</button>
+<details><summary>More demos</summary><div class="lab-views">
+<button type="button" data-demo="unified" aria-pressed="false">Athlete dashboard · conditional splits</button>
+{buttons}</div></details></nav></div>
+<section class="controls" aria-label="File import" {"hidden" if offline else ""}>{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
+<script type="application/json" id="season-fixture">{fixture_json}</script>
 <script>
+{season_script}
 {BUDGET_SCRIPT}
-const keys = ["unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["planner","unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 function refreshLab(node) {{
   const lab = node.closest("[data-athlete-lab]");
   if (!lab) return;
@@ -460,6 +468,8 @@ function show(key) {{
 const status = document.getElementById("status");
 document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => {{
   status.textContent = ""; show(b.dataset.demo);
+  const menu = b.closest("details");
+  if (menu) {{ menu.open = false; menu.querySelector("summary").focus(); }}
 }});
 const load = document.getElementById("load");
 if (load) load.onclick = async () => {{
@@ -477,7 +487,7 @@ if (load) load.onclick = async () => {{
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";
-    show("unified");
+    show("planner");
     status.textContent = "Import not loaded. " + error.message;
   }} finally {{ load.disabled = false; }}
 }};

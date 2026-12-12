@@ -1,8 +1,26 @@
 """Three-season cycling planning view. Does not extrapolate the block model."""
 from html import escape
+import json
+from pathlib import Path
 from cycling_decision import day, number, obj, token
 
 COLORS=("#27718e","#267d5f","#946529")
+
+def weekly_conflicts(dose, cap, ride, ride_cap, hard, hard_cap):
+    """Shared by the three-season illustration and the dated multisport calendar."""
+    limits = (("weekly time", dose, cap), ("longest ride", ride, ride_cap),
+              ("hard days", hard, hard_cap))
+    return [label for label, value, limit in limits if value > limit]
+
+
+def calendar_components(season):
+    """Render the dated planning view separately from conditional FTP illustrations."""
+    root = Path(__file__).resolve().parent
+    def read(suffix):
+        return (root / ("season_calendar." + suffix)).read_text(encoding="utf-8")
+    fixture = json.dumps(season, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+    return read("html"), read("css"), read("js"), fixture
+
 
 def prepare(payload):
     p=obj(payload,"season plan")
@@ -43,8 +61,7 @@ def prepare(payload):
             hard=number(s.get("hard_days"),"planned hard days",0,7)
             if any(v!=int(v) for v in (hard,hard_cap)):
                 raise ValueError("Use whole hard days.")
-            needs=("weekly time","longest ride","hard days")
-            failures=[label for label,(v,c) in zip(needs,((dose,cap),(ride,ride_cap),(hard,hard_cap))) if v>c]
+            failures=weekly_conflicts(dose, cap, ride, ride_cap, hard, hard_cap)
             target=s.get("ftp_goal_w")
             if target is not None:
                 number(target,"FTP checkpoint goal",50,800)
