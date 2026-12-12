@@ -23,6 +23,56 @@
   let selected = checkin;
   let pathIndex = 0;
 
+  function raceEvidence() {
+    const cases = data.race_examples;
+    const context = get("#forecast-context"), goal = get("#forecast-goal");
+    cases.forEach((item,i) => context.add(new Option(item.label,String(i))));
+    for (const label of Object.keys(cases[0].goals)) goal.add(new Option(label,label));
+    function showGoal() {
+      const copy = cases[Number(context.value)].goals[goal.value];
+      set("#goal-answer",copy.statement);
+      set("#goal-gap",copy.difference);
+    }
+    function showReview() {
+      const report = cases[Number(context.value)].review;
+      const last = report.last_comparable;
+      const prior = last ? `Last comparable finish · ${Math.floor(last.finish/60)}:${String(last.finish%60).padStart(2,"0")} on ${date(last.date,true)}. ${last.source}. This is a historical observation.`
+        : report.exclusions.join(" ") || "No comparable race record available.";
+      set("#past-result",prior);
+      set("#forecast-next",report.next_step);
+      const table = get("#forecast-output tbody");
+      table.replaceChildren();
+      for (const scenario of report.scenarios) {
+        const row = table.insertRow();
+        const heading = document.createElement("th");
+        heading.scope = "row";
+        heading.textContent = scenario.name;
+        row.append(heading);
+        row.insertCell().textContent = scenario.provenance;
+        for (const [name,value] of [["Finish",scenario.finish],["Swim",scenario.splits.swim],
+                                        ["Bike",scenario.splits.bike],["Run",scenario.splits.run]]) {
+          const cell = row.insertCell();
+          cell.dataset.estimate = name;
+          if (value == null) cell.setAttribute("aria-label",name+" unavailable");
+          else cell.textContent = hours(value);
+        }
+      }
+      const entries = report.weeks.map(w => {
+        const p = document.createElement("p");
+        p.textContent = date(w.date,true)+" · "+hours(w.available)+" available · "+
+          (w.completed == null ? "Log missing" : hours(w.completed)+" recorded")+" · "+w.source;
+        return p;
+      });
+      get("#time-sample").replaceChildren(...entries);
+      if (!entries.length) set("#time-sample","No dated training records.");
+      showGoal();
+    }
+    context.onchange = showReview;
+    goal.onchange = showGoal;
+    showReview();
+  }
+  raceEvidence();
+
   function drawFriday() {
     const f = data.friday;
     if (!f) {

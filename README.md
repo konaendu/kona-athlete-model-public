@@ -8,7 +8,9 @@ Compare the original week to a proposed adjustment, switch to Athlete,
 then explore what a longer Saturday would allow. The **Bike example**
 uses a separate rider. **More demos** contains the earlier research views.
 Open **Friday review** for a day-by-day comparison and **Race times** for
-three fictional examples. [Walkthrough, assumptions and validation](docs/season-walkthrough.md).
+three fictional examples. Under **Race evidence**, change a 9:00 goal after
+a 14:00 finish. Only the historical gap changes. Real forecasts are withheld.
+[Walkthrough](docs/season-walkthrough.md) · [Forecast release requirements](docs/race-evidence.md).
 
 Try the [read-only local export reader](docs/local-intake.md) separately.
 After installing the optional FIT SDK, run `python3 checks/sample_intake.py`

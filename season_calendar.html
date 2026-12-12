@@ -29,6 +29,7 @@
   <a id="week-shortcut" href="#week-title"><span id="week-preview"></span><b>View week ↓</b></a>
   <div class="review-nav">
     <a class="coach-only" href="#friday-title">Friday review</a>
+    <a class="coach-only" href="#forecast-title">Race evidence</a>
     <a class="coach-only" href="#race-title">Race times</a>
     <a class="coach-only" href="#status-title">Sources · Demo only</a>
   </div>
@@ -82,10 +83,36 @@
     <div id="friday-preview"></div>
     <p class="subtle">TrainingPeaks · Calendar unchanged. Targets are coach-entered examples. Explicit coach approval would be required before any calendar change. Approval and publishing are disabled.</p>
   </section>
+  <section class="season-sheet coach-only" id="forecast-card">
+    <p class="season-tag">Separate fictional athlete · Ironman · 12 Dec 2027</p>
+    <h2 id="forecast-title" tabindex="-1">What does the evidence support?</h2>
+    <div class="forecast-inputs">
+      <label>Previous race<select id="forecast-context"></select></label>
+      <label>Requested finish<select id="forecast-goal" aria-describedby="forecast-note"></select></label>
+    </div>
+    <p class="subtle" id="forecast-note">Only the goal and its comparison change when you select a different time.</p>
+    <div class="goal-response" aria-live="polite" aria-atomic="true">
+      <strong id="goal-answer"></strong><p id="goal-gap"></p>
+    </div>
+    <div id="forecast-facts">
+      <p id="past-result"></p>
+      <p class="review-text"><b>Current race capability unknown.</b> No validated forecast for this athlete, course and horizon. Blank fields mean the evidence is insufficient.</p>
+      <table id="forecast-output">
+        <caption>Finish and split estimates · Hours and minutes</caption>
+        <thead><tr><th scope="col">Scenario</th><th scope="col">Provenance</th>
+          <th scope="col">Finish</th><th scope="col">Swim</th><th scope="col">Bike</th><th scope="col">Run</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="review-text"><b>Next check</b> · <span id="forecast-next"></span></p>
+      <details><summary>Check the training records</summary><div id="time-sample"></div>
+        <p>Achievable weekly time and likely completion remain unknown. A missing log cannot tell us whether the athlete trained.</p>
+      </details>
+    </div>
+  </section>
   <section class="season-sheet coach-only" id="race-section">
-    <p class="season-tag">Separate fictional example · Hours and minutes</p>
+    <p class="season-tag">Independent chart example · Fictional times in hours and minutes</p>
     <h2 id="race-title" tabindex="-1">How the race outlook could change</h2>
-    <p class="review-text">Three illustrative finish times. Lower is faster. These numbers were supplied for the demo. They have no measured confidence and do not predict Maya’s result.</p>
+    <p class="review-text">Three illustrative finish times. Lower is faster. These numbers were supplied for the demo. They carry no measured confidence and do not predict a result for either athlete.</p>
     <div class="race-layout">
       <svg class="race-chart" role="img" aria-label="Fictional time chart. Today 9 hours 30. If the planned block fits, 9 hours 15 to 9 hours 25 on race day. If work cuts time, 9 hours 30 to 9 hours 40." viewBox="0 0 332 203">
         <g fill="none" stroke="#cfdcd5">
@@ -112,7 +139,7 @@
       </div>
     </div>
     <p class="subtle">Retest on 27 March and 29 May. Shading connects the example endpoints. There are no intermediate forecasts or statistical confidence bands.</p>
-    <h3>This week changed. We can adjust the plan.</h3>
+    <h3>Back to Maya’s 70.3</h3><p>This week changed. We can adjust the plan.</p>
     <p class="review-text" id="exposure"></p>
     <p class="review-text">Maya’s race pace remains unknown. Review the matched 19 Dec check, course profile, swim conditions, wind, heat, fueling and bike-to-run execution before considering a revision.</p>
   </section>

@@ -154,3 +154,26 @@ body{background:#edf2ee}
 @container (max-width:620px){
  #planner .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
 }
+
+#forecast-card{container-type:inline-size}
+.forecast-inputs{display:flex;flex-wrap:wrap;gap:10px 16px;margin:16px 0 8px}
+.forecast-inputs label{display:flex;flex-direction:column;gap:5px;max-width:100%;flex:1 1 160px;font-weight:650}
+#planner .forecast-inputs select{width:100%}
+.goal-response{background:#fff2df;border-left:4px solid #ad510e;padding:14px 16px;margin:14px 0;border-radius:9px}
+#planner #goal-gap{margin-top:5px}
+#forecast-output caption{text-align:left;color:var(--muted);font-size:.94rem;margin-bottom:8px}
+#forecast-output :is(th,td){vertical-align:top;border-bottom:1px solid var(--line);font-size:.94rem}
+#forecast-output th{color:var(--ink)}
+#forecast-output thead{background:#ebf4ef}
+#forecast-output [data-estimate]{background:#f7faf9}
+#time-sample p{padding:6px 0}
+@container (max-width:620px){
+ #forecast-output,#forecast-output tbody,#forecast-output caption{display:block}
+ #forecast-output thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #forecast-output tr{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding:8px 0}
+ #forecast-output :is(th,td){border:0;padding:3px}
+ #forecast-output th,#forecast-output td:first-of-type{grid-column:1/-1}
+ #forecast-output td:first-of-type::before{content:"Provenance · ";font-weight:650}
+ #forecast-output td[data-estimate]{min-height:46px;margin-top:6px;text-align:center;border-right:1px solid white}
+ #forecast-output td[data-estimate]::before{display:block;content:attr(data-estimate);font-size:.81rem;color:var(--muted)}
+}

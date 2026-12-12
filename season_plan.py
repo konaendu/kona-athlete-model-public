@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from season_records import activity_index, qualified_tests, sample_exports
 from season_view import weekly_conflicts
+from race_evidence import examples as race_examples
 from friday_review import CALL, OWNER, call_constraints, friday_preview, propose
 
 
@@ -229,7 +230,7 @@ def season():
                           conditional=sum(bool(w["current"]) for w in weeks)))
     keys = ("first", "last", "name", "hypothesis", "alternative", "stimulus", "signal", "switch", "athlete")
     return dict(race=str(RACE), asOf=str(AS_OF), goal=GOAL, paths=paths,
-                friday=friday_preview(paths[0]["weeks"], friday),
+                friday=friday_preview(paths[0]["weeks"], friday), race_examples=race_examples(),
                 blocks=[dict(zip(keys, b)) for b in BLOCKS], tests=tests,
                 audit=dict(imported=len(records), recordings=len(index), duplicates=duplicates,
                            missing=sum(w["missing"] for w in paths[0]["weeks"]),

@@ -73,6 +73,28 @@ def season_test(p,errors):
     assert "Wed 16" in text(".draft-days .changed") and "30 min" in text(".draft-days .changed")
     assert "9:15–9:25" in text(".race-keys") and "9:30–9:40" in text(".race-keys")
     assert "No accounts" in text("#source-panel")
+    card = pane.locator("#forecast-card")
+    evidence = card.locator("#forecast-facts")
+    assert "14:00" in text("#past-result") and "5:00 faster" in text("#goal-gap")
+    assert text("#goal-answer") == "9:00 is a goal; current evidence does not support it for this race date."
+    assert card.locator("[data-estimate]").count()==12
+    assert "Provenance" in text("#forecast-output")
+    html = evidence.inner_html()
+    card.locator("#forecast-goal").focus()
+    p.keyboard.press("End")
+    assert "1:00 faster" in text("#goal-gap") and evidence.inner_html()==html
+    card.locator("#forecast-goal").select_option("9:00")
+    assert evidence.inner_html()==html
+    card.locator("summary").click()
+    assert "Log missing" in text("#time-sample")
+    for i,reason in enumerate(("mechanical","course differs","Incomplete","Outside","No comparable"),1):
+        card.locator("#forecast-context").select_option(str(i))
+        assert reason in text("#past-result") and "14:00" not in text("#past-result")
+        assert "No comparable" in text("#goal-gap") and text("#forecast-next")
+        assert card.locator("[data-estimate]").all_text_contents()==[""]*12
+        fits(p)
+    card.locator("#forecast-context").select_option("0")
+    card.locator("summary").click()
     assert p.locator(".kona-mark img").evaluate("img=>img.complete && img.naturalWidth>0")
     pane.locator("#week-shortcut").focus()
     p.keyboard.press("Enter")
@@ -106,6 +128,7 @@ def season_test(p,errors):
     assert "8 h planned" in text("#week-peak") and "8 h planned" in text("[role=status]")
     assert "draft" not in pane.inner_text().lower()
     assert "9:15" not in pane.inner_text() and not pane.locator("#race-section").is_visible()
+    assert not card.is_visible()
     week(26)
     assert "5 h 30 min planned" in text("#week-peak") and "Confirm Wednesday" in text("#choice")
     assert "Draft 30 min" not in text(".week-grid")

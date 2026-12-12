@@ -57,6 +57,11 @@ in the file is synthetic, including the coach view. A live service would
 need invitation-only access, authentication and server-side isolation for
 the existing authorized analyzer profile.
 
+**Race evidence** uses a separate fictional Ironman result. Change the goal
+or the history. A mechanical, different course, thin evidence or a different
+race class prevents a direct comparison. Current capability is unknown.
+See the [evidence protocol and forecast release tests](race-evidence.md).
+
 **Race times** is a separate fictional illustration supplied for the demo.
 The 9:30 anchor on 11 December and 9:15–9:25 or 9:30–9:40 ranges on
 20 June are examples. Shading draws the alternatives without estimating
