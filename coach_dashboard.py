@@ -1,5 +1,6 @@
 """Local browser test bench for the Kona cycling decision report (Python 3.10+)."""
 import argparse
+import base64
 import copy
 from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -382,6 +383,7 @@ def dashboard_page(offline=False):
     i = buttons.index(marker, buttons.index(marker, buttons.index(marker) + len(marker)) + len(marker)) + len(marker)
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
+    logo = base64.b64encode((ROOT / "kona-logo.png").read_bytes()).decode("ascii")
     views, season_style, season_script, fixture_json = calendar_components(season())
     views += '<div id="unified" hidden>' + render_unified(make_fictional(),fiction=True) + '</div>'
     views += '<div id="strategy" hidden>' + budget_review() + '</div>'
@@ -407,9 +409,7 @@ def dashboard_page(offline=False):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Season planner</title>
 <style>{STYLE}{BUDGET_STYLE}{season_style}</style></head><body><main>
 <div class="kona-bar">
-<div class="kona-mark"><svg viewBox="0 0 40 34" width="38" height="32" aria-hidden="true">
-<circle cx="28" cy="10" r="8" fill="#dc752d"/><path d="M1 27 15 6l9 13 5-6 10 14H1Z" fill="#146356"/>
-<path d="M0 31 Q10 27 20 31T40 31" stroke="#146356" stroke-width="2" fill="none"/></svg>KONA ENDURANCE</div>
+<div class="kona-mark"><img src="data:image/png;base64,{logo}" width="144" height="48" alt="Kona Endurance"></div>
 <nav aria-label="Primary view"><button type="button" data-demo="planner" aria-pressed="true">Season plan</button>
 <button type="button" data-demo="strategy" aria-pressed="false" title="Compare training strategies">Bike example</button>
 <details><summary>More demos</summary><div class="lab-views">

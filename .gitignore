@@ -9,3 +9,12 @@ exports/
 *.tcx
 *.gpx
 *.csv
+*.FIT
+*.fit.gz
+*.FIT.gz
+*.CSV
+*.zip
+*.ZIP
+*.jsonl
+*.sqlite*
+Kona-Season-Lab.html

@@ -37,22 +37,61 @@ budget. No automatic increases, injury inference or compounding of watts
 into season FTP, race time, VO₂max or VLamax. A checkpoint is a coach’s
 target. A calibrated forecast corridor and a required dose are unavailable.
 
-The local import is a **mock**. Only generated intermediate rows run today.
-The proposed path is a local Garmin or TrainingPeaks FIT export plus analyzer
-test JSON. A future decoder must preserve local offset, date, sport, source,
-original units, availability and recording identity. The sample normalizes
-seconds and minutes, deduplicates by recording ID, matches explicit plan IDs
-and rejects ambiguous copies. Missing logs remain unknown. Same-day tasks
-do not become duplicates just because they share a sport. W22 has a missing
-run and W23 has an unmatched bike preload. The pre-season analyzer baseline
-predates calendar recordings. During the season, measured laps require the
-same protocol and matching recorded ride and run durations. Source labels and
-conditions are synthetic declarations.
+## Between planning sessions
 
-No raw FIT parsing, connector sync, uploads, notifications, model training
-or plan writeback. Future sync requires verified provider rights, explicit
-athlete authorization and privacy review. Model training requires separate
-consent and provider terms allowing that use.
+Use **Friday review** to see whether the 14–20 December calendar still fits.
+The structured, fictional Granola example confirms five hours next week and
+a 30-minute window on Wednesday. An undated Sunday suggestion stays out.
+The coach sees one proposed change from 60 to 30 minutes on Wednesday and
+its purpose. The Saturday test remains intact. The current week's Saturday
+shift and next week's Wednesday limit are different reports. The bike
+simulator's 28-day average never creates an alert.
+
+The sample checks athlete ID, authorization, dates, speaker, confirmation
+and supporting text before using a structured constraint. No meeting was
+read or transcribed. The review contains a revision digest, target calendar
+and empty approval fields. There is no approval control, calendar connection,
+persistence or publisher. The athlete sees the selected calendar, reason and
+next action. The role switch illustrates copy and layout only. All content
+in the file is synthetic, including the coach view. A live service would
+need invitation-only access, authentication and server-side isolation for
+the existing authorized analyzer profile.
+
+**Race times** is a separate fictional illustration supplied for the demo.
+The 9:30 anchor on 11 December and 9:15–9:25 or 9:30–9:40 ranges on
+20 June are examples. Shading draws the alternatives without estimating
+intermediate times or confidence. The dated rechecks on 27 March and 29 May
+are opportunities to gather evidence. The chart does not change when a
+week is shortened. No test after the shift supports a revised assessment.
+Before showing real bands, require comparable measured checkpoints, provenance,
+course and weather context, pacing, fueling and transition assumptions.
+If support is missing, withhold times. The legacy race splits stay separate.
+
+## Source boundaries
+
+The planner uses generated rows only. It converts duration units, matches
+explicit plan and recording IDs, flags missing logs and excludes unmatched
+tests. Week 22 has a missing run. Week 23 has a shorter bike preload. Only
+matched trials on the same bike setup and run loop inform the timed lap
+comparison. No pace or load scores are summed across sports.
+
+The [separate local reader](local-intake.md) accepts selected FIT and CSV
+exports. It does not feed this HTML or turn recordings into benchmarks.
+The existing local analyzer JSON review remains separate. None of these
+tools fetches private data, sends alerts or writes workouts. Later access
+would require athlete authorization, provider rights and privacy review.
+Personal planning does not grant cross-athlete access or permission to
+train a model. That would require separate consent and permitted terms.
+
+The header uses the [original Kona Endurance logo](https://app.konaendurance.com/kona-logo.png)
+and colors from the public analyzer. The image is bundled for offline use.
+
+## Future scope
+
+For an ultra or trail event, retain the same review flow with time on feet,
+climbing and descending tolerance, terrain and practiced fueling. Do not
+extrapolate road pace. Other sports need their own tests and units. A
+roughly $20 self-service tier is an untested pricing idea with no launch work.
 
 ## Validation
 

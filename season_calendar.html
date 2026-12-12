@@ -22,11 +22,16 @@
     </div>
     <div class="pace">
       <p class="season-tag" id="latest-test"></p>
-      <div><strong id="latest-gap"></strong> slower</div>
+      <div><strong id="latest-gap"></strong><span id="gap-direction"></span></div>
       <p id="gap-note"></p>
     </div>
   </section>
   <a id="week-shortcut" href="#week-title"><span id="week-preview"></span><b>View week ↓</b></a>
+  <div class="review-nav">
+    <a class="coach-only" href="#friday-title">Friday review</a>
+    <a class="coach-only" href="#race-title">Race times</a>
+    <a class="coach-only" href="#status-title">Sources · Demo only</a>
+  </div>
   <section class="season-sheet timeline">
     <div class="line">
       <h2>Season map</h2>
@@ -42,7 +47,7 @@
       <input type="range" id="week-slider" min="1" max="52" value="25" aria-label="Explore training weeks">
     </div>
     <div class="line chart-key">
-      <span><span><i class="marker plan"></i>Draft hours</span> <span><i class="marker actual"></i>Logged</span> <span><i class="marker active"></i>Selected week</span></span>
+      <span><span><i class="marker plan"></i><span id="volume-label">Draft hours</span></span> <span><i class="marker actual"></i>Logged</span> <span><i class="marker active"></i>Selected week</span></span>
       <span id="week-peak"></span>
     </div>
     <div class="phase-list" role="group" aria-label="Jump to a training block"></div>
@@ -69,13 +74,67 @@
     <p id="coach-check"></p>
     <p id="next"></p>
   </section>
+  <section class="season-sheet coach-only" id="friday-review">
+    <p class="season-tag">Friday · 11 Dec 2026 · Fictional inputs</p>
+    <h2 id="friday-title" tabindex="-1">Draft for 14–20 December</h2>
+    <p class="review-text" id="friday-status"></p>
+    <p class="review-text">Build block · Preserve the run check after Saturday’s ride. The goal is a steadier finish.</p>
+    <div id="friday-preview"></div>
+    <p class="subtle">TrainingPeaks · Calendar unchanged. Targets are coach-entered examples. Explicit coach approval would be required before any calendar change. Approval and publishing are disabled.</p>
+  </section>
+  <section class="season-sheet coach-only" id="race-section">
+    <p class="season-tag">Separate fictional example · Hours and minutes</p>
+    <h2 id="race-title" tabindex="-1">How the race outlook could change</h2>
+    <p class="review-text">Three illustrative finish times. Lower is faster. These numbers were supplied for the demo. They have no measured confidence and do not predict Maya’s result.</p>
+    <div class="race-layout">
+      <svg class="race-chart" role="img" aria-label="Fictional time chart. Today 9 hours 30. If the planned block fits, 9 hours 15 to 9 hours 25 on race day. If work cuts time, 9 hours 30 to 9 hours 40." viewBox="0 0 332 203">
+        <g fill="none" stroke="#cfdcd5">
+          <path d="M44 19H299 M44 44H299 M44 69H299 M44 94H299 M44 119H299 M44 144H299"/>
+          <path d="M48 19V151 M179 19V151 M259 19V151 M288 19V151" stroke-dasharray="3 3"/>
+        </g>
+        <g fill="#27433b" font-size="12" text-anchor="end">
+          <text x="37" y="23">9:15</text><text x="37" y="48">9:20</text><text x="37" y="73">9:25</text>
+          <text x="37" y="98">9:30</text><text x="37" y="123">9:35</text><text x="37" y="148">9:40</text>
+        </g>
+        <path d="M48 94L288 19V69Z" fill="#cbeee3" stroke="#19725e" stroke-dasharray="4 3"/>
+        <path d="M48 94H288V144Z" fill="#fbe4d5" stroke="#a94c1f" stroke-dasharray="4 3"/>
+        <path d="M288 19V69" stroke="#19725e" stroke-width="8" stroke-linecap="round"/>
+        <path d="M288 94V144" stroke="#a94c1f" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="48" cy="94" r="6" fill="#142824"/>
+        <g fill="#173e35" font-size="12"><text x="16" y="168">11 Dec ’26</text>
+          <text x="154" y="168">27 Mar</text><text x="237" y="168">29 May</text>
+          <text x="323" y="190" text-anchor="end">20 Jun ’27 · Race</text></g>
+      </svg>
+      <div class="race-keys">
+        <div><span>If the race were today</span><strong>9:30</strong></div>
+        <div><span>If the planned block fits</span><strong>9:15–9:25</strong></div>
+        <div><span>If work cuts training time</span><strong>9:30–9:40</strong></div>
+      </div>
+    </div>
+    <p class="subtle">Retest on 27 March and 29 May. Shading connects the example endpoints. There are no intermediate forecasts or statistical confidence bands.</p>
+    <h3>This week changed. We can adjust the plan.</h3>
+    <p class="review-text" id="exposure"></p>
+    <p class="review-text">Maya’s race pace remains unknown. Review the matched 19 Dec check, course profile, swim conditions, wind, heat, fueling and bike-to-run execution before considering a revision.</p>
+  </section>
+  <section class="season-sheet coach-only" id="source-panel">
+    <p class="season-tag">One fictional profile · Last live sync unavailable</p>
+    <h2 id="status-title" tabindex="-1">Data sources</h2>
+    <p class="review-text">Sample snapshot through 11 Dec 2026. All records below are generated. No accounts are connected to this file.</p>
+    <div class="source-cards">
+      <article><b>TrainingPeaks</b><p>Calendar example · 22 Jun 2026 – 20 Jun 2027. Planned minutes only. No schedule access, approval or writeback.</p></article>
+      <article><b>Device recordings</b><p id="traces"></p></article>
+      <article><b>Kona analyzer</b><p>13 Jun – 5 Dec 2026 · Timed run laps, s/km. One incompatible preload excluded. No estimates substituted.</p></article>
+      <article><b>Granola</b><p>11 Dec 2026 · Fictional structured constraints for 14–20 Dec. One ambiguous preference withheld. No transcript.</p></article>
+    </div>
+    <p class="subtle">Local file intake is separate. It reads selected FIT and Workout Summary exports on request. This demo never loads local history. Personal planning does not authorize sharing or training a model.</p>
+  </section>
   <section class="season-sheet coach-only" aria-label="Block evidence">
     <p class="season-tag" id="reason-tag"></p>
     <h2>Why this block?</h2>
     <dl class="evidence-grid" id="review"></dl>
     <details id="sources"><summary>Inspect the tests and local import example</summary>
       <div id="source-data"></div>
-      <p><b>Mock import only.</b> The demo reads normalized fictional rows. The proposed local route pairs exported Garmin or TrainingPeaks FIT recordings with analyzer test JSON. FIT decoding and account sync are unavailable.</p>
+      <p><b>Mock import only.</b> This walkthrough uses fictional rows. The separate local reader accepts FIT and Workout Summary CSV exports. Analyzer matching is illustrated with sample data only.</p>
       <p>Planning records stay separate from completed recordings. Measured laps are compared only when the protocol matches. No calibrated forecast is available. Season performance, race time and physiological changes are unestimated.</p>
     </details>
   </section>

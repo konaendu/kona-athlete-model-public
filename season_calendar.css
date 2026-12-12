@@ -80,7 +80,7 @@ main{max-width:1180px;padding:18px 24px 52px}
  .week-grid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
  .phase-list{grid-template-columns:repeat(auto-fit,minmax(min(102px,100%),1fr))}
 }
-@media(max-width:720px){
+@media(max-width:900px){
  main{padding:12px 12px 30px}.kona-bar nav{gap:5px}.kona-bar button,.kona-bar summary{padding:10px;font-size:.86rem}
  .race-goal,.evidence-grid,.path-options{grid-template-columns:1fr;gap:12px}
  .race-goal .pace{padding:12px 0 0;border-left:0;border-top:1px solid #66928e}
@@ -115,3 +115,42 @@ main{max-width:1180px;padding:18px 24px 52px}
 #planner .milestone-jump summary{padding-bottom:0;font-size:.92rem}
 #milestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:7px;padding-top:12px}
 #milestones span{display:block;font-size:.8rem;font-weight:500}
+
+/* Original public analyzer palette and logo. */
+body{background:#edf2ee}
+.kona-bar{padding:12px 18px;background:#101818;border-radius:14px;color:white;border-color:#cfdcd5}
+.kona-mark{background:#edf2ee;padding:2px 6px;border-radius:8px}
+.kona-mark img{display:block;object-fit:contain;max-width:100%}
+.kona-bar button,.kona-bar summary{background:#172722;border-color:#4e6961;color:white}
+.kona-bar button[aria-pressed=true]{background:#75e3d1;color:#101818}
+.kona-bar :focus-visible{outline-color:#ffb18c}
+#planner{--ink:#172722;--mint:#75e3d1;--line:#cfdcd5}
+.race-goal{background:#172722}
+.review-nav{display:flex;gap:12px;flex-wrap:wrap;padding-top:10px}
+.review-nav a{display:inline-flex;align-items:center;min-height:44px;background:white;border:1px solid #abc7ba;
+  border-radius:9px;color:#145349;text-decoration:none;padding:9px 14px;font-weight:675;font-size:.94rem}
+#planner .review-text{margin:12px 0}
+#planner #friday-review,#planner #race-section{container-type:inline-size}
+#planner .race-layout{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:center;margin:18px 0}
+.race-chart{width:100%;max-width:540px}.race-keys div{padding:10px 16px;border-left:4px solid #172722;background:#f2f5f2}
+.race-keys div:nth-child(2){border-color:#19725e;background:#e6f5ed}
+.race-keys div:nth-child(3){border-color:#a94c1f;background:#fff3e6}
+.race-keys strong{display:block;font-size:1.32rem}
+#planner #race-section h3{margin-top:22px}
+#planner [tabindex="-1"]{scroll-margin:16px}
+.source-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin-bottom:14px}
+.source-cards article{border:1px solid var(--line);border-radius:10px;padding:14px}
+.source-cards p{font-size:.93rem;color:var(--muted)}
+.draft-days{list-style:none;padding:0}
+.draft-days li{display:grid;grid-template-columns:135px minmax(170px,1fr) 2fr;gap:8px;align-items:start;border-top:1px solid var(--line);padding:11px 8px}
+.draft-days li.changed{background:#e5f7ed;border-left:4px solid #19725e}
+#planner .draft-days span{font-size:.94rem}
+@media(max-width:900px){
+ #planner .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
+ .review-nav{gap:5px}.review-nav a{padding:8px 10px;font-size:.85rem}
+ .kona-bar{padding:10px}
+}
+
+@container (max-width:620px){
+ #planner .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
+}

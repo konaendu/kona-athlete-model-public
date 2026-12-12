@@ -7,7 +7,13 @@ file in a browser. The offline demo opens on Maya’s 52-week 70.3 plan.
 Compare the original week to a proposed adjustment, switch to Athlete,
 then explore what a longer Saturday would allow. The **Bike example**
 uses a separate rider. **More demos** contains the earlier research views.
-[Walkthrough, assumptions and validation](docs/season-walkthrough.md).
+Open **Friday review** for a day-by-day comparison and **Race times** for
+three fictional examples. [Walkthrough, assumptions and validation](docs/season-walkthrough.md).
+
+Try the [read-only local export reader](docs/local-intake.md) separately.
+After installing the optional FIT SDK, run `python3 checks/sample_intake.py`
+to see two scans of generated files. The HTML never reads private activity
+files. The reader does not log in, watch folders or publish workouts.
 
 **Can ordinary training data tell us which coaching decision to make next?**
 
@@ -34,7 +40,8 @@ The calculators start with a test or a set of inputs. The model starts with **a 
 
 ## Run it
 
-Python 3.10 or newer. No extra packages, account or credentials.
+Python 3.10 or newer. The core demo needs no extra packages or accounts.
+FIT decoding uses the optional dependency in `requirements-fit.txt`.
 
 ```sh
 python3 model.py examples/synthetic.json --as-of 2026-02-10

@@ -18,9 +18,51 @@
   const latest = base.weeks[checkin-1].latest;
   set("#latest-test", latest ? "Coach checkpoint · " + date(latest.date,true) : "Coach checkpoint");
   set("#latest-gap", latest ? latest.change + " s/km" : "Unavailable");
+  set("#gap-direction", latest ? " slower" : "");
   set("#gap-note", latest ? Math.max(0, latest.change - data.goal) + " s/km above the target · Timed laps" : "No matched test");
   let selected = checkin;
   let pathIndex = 0;
+
+  function drawFriday() {
+    const f = data.friday;
+    if (!f) {
+      set("#friday-status", "No dated, confirmed availability. Ask Maya before drafting.");
+      return;
+    }
+    const booked = f.changes.reduce((sum,r)=>sum+r.before,0);
+    const revision = f.changes.reduce((sum,r)=>sum+r.after,0);
+    set("#friday-status", `${hours(f.completed)} logged so far this week against ${hours(f.selected)} selected. Next week’s ${hours(booked)} plan would become ${hours(revision)}. ${f.state}.`);
+    const message = document.createElement("p");
+    message.textContent = [f.context.source, date(f.context.date,true), ...f.context.evidence, ...f.context.unresolved].join(" · ");
+    const list = document.createElement("ul");
+    list.className = "draft-days";
+    for (let i=0;i<7;i++) {
+      const rows = f.changes.filter(row => row.day===i);
+      const item = document.createElement("li");
+      const label = document.createElement("b");
+      const day = new Date(f.week + "T12:00:00Z");
+      day.setUTCDate(day.getUTCDate()+i);
+      label.textContent = days[i] + " " + date(day.toISOString().slice(0,10));
+      const diff = document.createElement("span");
+      const intent = document.createElement("span");
+      if (rows.some(row=>row.before!==row.after)) item.className="changed";
+      diff.textContent = rows.map(row =>
+        sports[row.sport]+" "+hours(row.before)+(row.before === row.after ? " · unchanged" : " → "+hours(row.after))).join(" / ") || "Rest · unchanged";
+      intent.textContent = rows.map(row => row.purpose).join(" ") || "Protect the day off.";
+      item.append(label,diff,intent);
+      list.append(item);
+    }
+    get("#friday-preview").replaceChildren(message,list);
+  }
+  function showSources() {
+    const [incomplete,unmatched,matched,active] = base.weeks.slice(21,25);
+    const previous = incomplete.latest;
+    const missed = unmatched.sessions.find(s=>s.day===5 && s.sport==="bike");
+    set("#exposure", `Week 22 has a missing run log. On 28 Nov the ride was ${missed.actual} instead of ${missed.planned} minutes, so that test was excluded. Matched run slowdown was ${previous.change} s/km on ${date(previous.date)} and ${matched.latest.change} s/km on ${date(matched.latest.date)}. Both tests came before the shift. This week’s proposed change removes ${active.selected-active.total} bike minutes. That changes available training time. We have no later test showing a fitness change.`);
+    set("#traces", `23 Jun – 11 Dec 2026 · ${data.audit.recordings} fictional recordings in seconds. One duplicate copy removed. One run log missing. Restricted third-party details withheld.`);
+  }
+  drawFriday();
+  showSources();
 
   function decision(w, athlete) {
     if (w.cap.reported && w.choice === "Adapt") {
@@ -29,6 +71,7 @@
         : ["Adapt · Review Saturday’s ride", w.cap.note + " The selected 3 h ride exceeds her 2 h window. Discuss a 2 h ride and leave the other days alone. Approval pending."];
     }
     if (!athlete) return [w.choice, w.reason];
+    if (w.choice === "Coach review") return ["Confirm Wednesday with your coach", "Your 30-minute window is recorded. The current ride is pending review."];
     if (w.missing) return ["Check your log", "Tell your coach whether the missing session happened."];
     if (w.choice === "Retest") return ["Repeat the check with your coach", "Keep the bike setup and run loop the same so the two runs can be compared."];
     if (w.kind === "Race") return ["Race week", "Check the race plan with your coach. Sunday is reserved for the event."];
@@ -37,7 +80,10 @@
 
   function drawTimeline(path, w, b, athlete) {
     const group = path.weeks.slice(b.first - 1, b.last);
-    const volumes = group.map(v => v.total);
+    const minutes = v => athlete ? v.selected : v.total;
+    const volumes = group.map(minutes);
+    const label = athlete ? "planned" : "draft";
+    set("#volume-label", athlete ? "Plan hours" : "Draft hours");
     const total = volumes.reduce((s, x) => s + x, 0);
     set("#phase-summary", `${b.name} · ${hours(total / group.length)} average · ${hours(Math.max(...volumes))} largest week`);
     set("#phase-dates", `${date(group[0].start)} – ${date(group.at(-1).end)} · ${group.length} weeks`);
@@ -46,15 +92,15 @@
       ? `Coach scenario only. One more hour on ${extra.conditional} Saturdays from January through May allows longer easy rides. Maya has not agreed to the extra time. The effect on performance is unknown.`
       : "The draft fits Maya’s time, including travel and shifts. We can’t estimate how many hours would achieve her goal.";
     set("#path-note", athlete ? "Use the blocks to explore your year. Check future sessions with your coach." : note);
-    set("#week-peak", `W${w.week} · ${hours(w.total)} draft`);
+    set("#week-peak", `W${w.week} · ${hours(minutes(w))} ${label}`);
     root.querySelectorAll("[data-path]").forEach(el => el.setAttribute("aria-pressed", Number(el.dataset.path) === pathIndex));
     root.querySelectorAll("[data-phase]").forEach(el => el.setAttribute("aria-pressed", Number(el.dataset.phase) === w.block));
     const ceiling = Math.max(extra.peak, ...path.weeks.map(v => v.completed || 0));
     get(".week-bars").innerHTML = path.weeks.map(v =>
-      `<i class="${v.week === selected ? "selected" : ""}" style="height:${100*v.total/ceiling}%">
-       <em style="height:${100*(v.completed || 0)/v.total}%"></em></i>`).join("");
+      `<i class="${v.week === selected ? "selected" : ""}" style="height:${100*minutes(v)/ceiling}%">
+       <em style="height:${100*(v.completed || 0)/minutes(v)}%"></em></i>`).join("");
     get("#week-slider").value = selected;
-    get("#week-slider").setAttribute("aria-valuetext", `Week ${selected}, ${date(w.start,true)}, ${b.name}, ${hours(w.total)} draft`);
+    get("#week-slider").setAttribute("aria-valuetext", `Week ${selected}, ${date(w.start,true)}, ${b.name}, ${hours(minutes(w))} ${label}`);
   }
 
   function calendar(w, athlete) {
@@ -143,7 +189,7 @@
       (w.current.length ? " proposed, " : " planned, ") + hours(weeklyLimit) + " available");
     calendar(w,athlete);
     evidence(w,b,athlete);
-    if (announce) set("[role=status]", `${root.dataset.role} view. ${pathIndex ? "Longer Saturday scenario." : "Current schedule."} Week ${w.week}, ${date(w.start,true)}. ${hours(w.total)} draft. ${title}. ${reason}`);
+    if (announce) set("[role=status]", `${root.dataset.role} view. ${pathIndex ? "Longer Saturday scenario." : "Current schedule."} Week ${w.week}, ${date(w.start,true)}. ${hours(athlete ? w.selected : w.total)} ${athlete ? "planned" : "draft"}. ${title}. ${reason}`);
   }
 
   for (const [i,path] of data.paths.entries()) {

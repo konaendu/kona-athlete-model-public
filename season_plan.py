@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from season_records import activity_index, qualified_tests, sample_exports
 from season_view import weekly_conflicts
+from friday_review import CALL, OWNER, call_constraints, friday_preview, propose
 
 
 RACE = date(2027, 6, 20)
@@ -150,12 +151,17 @@ def measure(rows, cap, *, race=False):
     return dict(sport=sport, total=total, hard=hard, failures=failures)
 
 
-def review_week(week, recordings, tests, extra=False):
+def review_week(week, recordings, tests, extra=False, friday=None):
     start = monday(week)
     end = start + timedelta(days=6)
     original = sessions(week)
     cap = capacity(week, extra)
     proposed = sessions(week, extra=extra, revision=cap["reported"])
+    preview = friday and friday["week"] == str(start)
+    if preview:
+        cap = dict(cap, total=friday["limits"]["total"], source=friday["date"],
+                   note="Wednesday limited to 30 minutes. Coach review pending.")
+        proposed = propose(original, friday)
     selected = measure(original, cap, race=week == 52)
     view = measure(proposed, cap, race=week == 52)
     actual_limits = measure(proposed, capacity(week), race=week == 52)
@@ -180,7 +186,9 @@ def review_week(week, recordings, tests, extra=False):
     known = [t for t in tests if t["known_on"] <= str(min(end, AS_OF))]
     point = next((t for t in known if t["date"] == due), None)
     latest = next((t for t in reversed(known) if not t["reason"]), None)
-    if cap["reported"] and selected["failures"]:
+    if preview:
+        choice, reason = "Coach review", "Discuss shortening Wednesday’s ride by 30 minutes. Keep the matched check on Saturday."
+    elif cap["reported"] and selected["failures"]:
         choice, reason = "Adapt", ("Review Saturday with Maya. The selected ride exceeds the new window "
                                    f'by {selected["total"]-cap["total"]} minutes.')
     elif missing:
@@ -212,14 +220,16 @@ def season():
     records, raw_tests = sample_exports(planned, AS_OF)
     index, duplicates = activity_index(records, AS_OF)
     tests = qualified_tests(raw_tests, AS_OF, index)
+    friday = call_constraints([CALL], OWNER, str(monday(26)), AS_OF)
     paths = []
     for extra in (False, True):
-        weeks = [review_week(w, index, tests, extra) for w in range(1, 53)]
+        weeks = [review_week(w, index, tests, extra, friday) for w in range(1, 53)]
         paths.append(dict(weeks=weeks, minutes=sum(w["total"] for w in weeks),
                           peak=max(w["total"] for w in weeks),
                           conditional=sum(bool(w["current"]) for w in weeks)))
     keys = ("first", "last", "name", "hypothesis", "alternative", "stimulus", "signal", "switch", "athlete")
     return dict(race=str(RACE), asOf=str(AS_OF), goal=GOAL, paths=paths,
+                friday=friday_preview(paths[0]["weeks"], friday),
                 blocks=[dict(zip(keys, b)) for b in BLOCKS], tests=tests,
                 audit=dict(imported=len(records), recordings=len(index), duplicates=duplicates,
                            missing=sum(w["missing"] for w in paths[0]["weeks"]),
