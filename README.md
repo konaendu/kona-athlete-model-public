@@ -57,3 +57,12 @@ Before scoring real held-out data, [freeze the multi-athlete pilot](docs/paired-
 3. **Test coaching choices in shadow mode.** Record the coach's choice, the model's suggestion, what actually happened and the next benchmark. Predicting the outcome of the chosen plan is not evidence that another plan would have worked better.
 
 No athlete data, logins, or live training integrations are in this repository. This is research code, not a race predictor or a training prescription.
+
+### Compare next-block strategies under a time budget
+
+The local test bench now has a **Compare training strategies** view. It keeps
+the athlete's comparable power benchmark visible, shows nearby historical
+blocks, gates against baselines, and compares feasible training choices under
+different recovery assumptions. Run `python3 coach_dashboard.py` or generate
+an offline fictional demo with `--demo-html`. See [the strategy review guide](docs/strategy-review.md)
+for the local history format, HRV assumptions, and what makes the model abstain.
