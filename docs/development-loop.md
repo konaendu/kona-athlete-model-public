@@ -38,3 +38,43 @@ Each iteration starts from current main. Run the unit tests, stress tests and th
 **First useful milestone:** a coach can run a reproducible 20-minute cycling replay on consented local data and see the forecast, its evidence, baseline comparison and reasons to abstain. Before adding training-response features, demonstrate repeatable improvement over both simple baselines on multiple unseen checkpoints spanning more than one athlete or independent series. Freeze eligibility and minimum evidence in the [paired pilot plan](paired-pilot.md) before scoring.
 
 **End condition for the build loop:** a coach-reviewable model has passed that forecast gate and a prospective shadow pilot in which it records the recommended and actual choice, completed work, and a repeatable next benchmark. It must expose uncertainty and never claim a causal advantage from observational replay. If better choices have not been demonstrated, label the model as decision support and say so. Report what passed and what did not; do not graduate it to automatic prescriptions.
+
+## December 10 dashboard iteration
+
+- Baseline: d6dc4b3, 98 unit tests. The unified bench placed scenario
+  and cap controls in a wrapping flex row and put exact annual values
+  only inside a scaled SVG. The revised view uses one column at narrow
+  widths, gives the athlete/scenario inputs 44px minimum height, and adds
+  readable text values under the fitness and race illustrations. No
+  simulation math or frozen validation gate changed.
+- Expected and observed for the fictional mid-plan shift change: Season 1
+  and 3 remain illustrative; Season 2 exceeds its entered hours and yields
+  neither fitness nor race projections. The missing text value shows a dash;
+  workload and review evidence remain visible. The local GET, fictional
+  import POST, generated HTML, route-switch/cap/clear script behavior
+  (DOM stubs), 99 unit tests and four stress checks passed.
+- Desktop and 390/320px layout rules were inspected but not browser-rendered
+  in this run: the Chromium binary was not available. Next check: run the full
+  athlete → route → limiter → fitness/race walkthrough at all three widths,
+  including file import, long select labels, text-value wrapping and narrow
+  table scrolling. Source screen: [graded lab ramp](data-sources.md).
+
+## December 12 rendered dashboard check
+
+At 320 CSS pixels both main (`d6dc4b3`) and the first draft (`488edcd`)
+needed 371 pixels of page width. The file picker overflowed and the draft
+cut off long selections. An entered cap could hide the charts while the
+original fit message stayed visible. The revised page fits 320 pixels,
+wraps the selected names and hides that message while the cap blocks
+the route. Wide tables have their own keyboard scrolling and a visible hint.
+
+To repeat, run `python3 coach_dashboard.py` with the fictional examples.
+In Chromium 133 we checked all five profiles and three routes each at
+1440 × 1000, 390 × 844, 320 × 800 and 640 × 480 CSS pixels at scale 2
+(effective 200% reflow on 1280 × 960). Use Tab and the arrow keys to select
+the endurance rider and short intervals. Check the limiter, next test,
+fitness and race values against the text below each chart. Enter one hour,
+clear it, then try zero hard days. Each cap should explain the block and
+clearing it should restore the illustration. In the fictional Season 2
+import regression only S2 should be blank. These are browser checks on
+fictional assumptions. The frozen forecast criteria are unchanged.

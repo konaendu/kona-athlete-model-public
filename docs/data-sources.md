@@ -1,6 +1,6 @@
 # Calibration data map
 
-Checked December 9, 2026. This is a source and permissions map, not a claim
+Checked December 10, 2026. This is a source and permissions map, not a claim
 that these datasets have been imported or validate Kona's recommendations.
 
 | Source | First use | What it does not establish |
@@ -104,3 +104,17 @@ after rights and privacy review. The
 does not pair verified training, lab physiology or a lawful longitudinal
 rider identity. Do not reidentify or link bibs/names, and do not learn a
 training-response rule from finish results.
+
+
+### December 10 source screen: graded lab ramp
+
+[Donne et al., Zenodo v2](https://doi.org/10.5281/zenodo.10841412) lists 285 cycling
+laboratory test files, with 100/120 W starting loads and 20/30/40 W increments
+every 180 s. Extract only stage power (W), duration (s), directly measured VO₂
+(L/min or mL/kg/min, stored separately) and blood lactate (mmol/L) if the
+original research/education terms permit the intended local analysis. Do not
+redistribute files. No files downloaded; exact per-file field names,
+missingness, and repeat participant IDs were not verified. This is a
+single-visit protocol candidate with **zero qualifying longitudinal blocks**;
+neither an athlete holdout nor an availability-cutoff replay was scored.
+The longer stages do not validate the Kona/Zwift ramp or training response.

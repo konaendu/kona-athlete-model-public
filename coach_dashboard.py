@@ -29,12 +29,17 @@ h2{font-size:1.55rem;line-height:1.2;letter-spacing:-.025em}h3{font-size:1.02rem
 header .kicker{color:#7fefca}header p:last-child{color:#d6ecee;max-width:60ch}
 .controls,.panel,.next{background:#fff;padding:20px;border-radius:18px;margin-top:14px;
 border:1px solid #d1e1e5}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.controls>*{min-width:0;max-width:100%}
+button,input[type=text],summary{min-height:44px}
+summary{padding:10px 0;cursor:pointer}
 .controls p{width:100%;margin:0;font-size:.9rem;color:#46626e}
 button,label.file{font:inherit;font-weight:680;padding:8px 12px;border:1px solid #8baab1;
 border-radius:9px;background:#f3f9fa;color:#133d49;cursor:pointer}
 button[aria-pressed=true],label.file{background:#16526a;color:#fff;border-color:#16526a}
 button:focus-visible,label.file:focus-within{outline:3px solid #167a60;outline-offset:3px}
-label.file input{max-width:100%;font:inherit}input[type=text]{font:inherit;padding:7px;border:1px solid #8baab1;border-radius:8px;max-width:100%}
+label.file input{display:block;max-width:100%;font:inherit}
+label.file input::file-selector-button{min-height:44px}
+input[type=text]{font:inherit;padding:7px;border:1px solid #8baab1;border-radius:8px;max-width:100%}
 .decision{border-left:6px solid #388b78}.decision.hold{border-left-color:#af691e}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid .panel{margin-top:0}
 .grid,.next{margin-top:14px}.muted{color:#46626e}.value{font-weight:750;font-variant-numeric:tabular-nums}
@@ -46,6 +51,24 @@ padding:2px 8px;border-radius:12px;font-weight:680}.no{color:#894610}.error{colo
 .bar span:nth-child(1){background:#417b9f}.bar span:nth-child(2){background:#2f896e}
 .bar span:nth-child(3){background:#b8cbd0}
 [hidden]{display:none!important}code{overflow-wrap:anywhere}
+[data-athlete-lab] select,[data-athlete-lab] input{display:block;width:100%;min-width:0;min-height:44px;
+  margin-top:4px;font:inherit;color:#133d49;background:white;border:1px solid #8baab1;border-radius:8px;padding:6px 8px}
+.lab-select{position:relative;display:flex;align-items:center;min-height:46px;margin-top:4px;
+  padding:8px 32px 8px 10px;overflow-wrap:anywhere;color:#133d49;background:white;border:1px solid #8baab1;border-radius:8px}
+.lab-select::after{content:"";position:absolute;right:14px;width:7px;height:7px;pointer-events:none;
+  transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0}
+.lab-select:focus-within{outline:3px solid #167a60;outline-offset:2px}
+.lab-select select{position:absolute;inset:0;height:100%;margin:0;opacity:0;cursor:pointer}
+[data-lab-controls]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+[data-lab-controls] label{min-width:0}
+[data-lab-controls] p{grid-column:1/-1}
+[data-lab-profile] .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.checkpoint-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0;text-align:center}
+.checkpoint-values dt{font-size:.75rem;color:#46626e}
+.checkpoint-values dd{margin:0;font-size:.85rem;font-variant-numeric:tabular-nums;font-weight:680}
+@media(max-width:370px){.checkpoint-values{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){[data-lab-controls],[data-lab-profile] .grid{grid-template-columns:minmax(0,1fr)}}
+
 @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px 12px 28px}td,th{padding:7px}header{border-radius:17px}.panel{padding:15px}}
 """
 
@@ -380,6 +403,30 @@ def dashboard_page(offline=False):
 {views}<div id="imported" hidden></div></main>
 <script>
 const keys = ["unified","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+function prepareLab(root) {{
+  // Wrap long labels visually while preserving native select interaction.
+  for (const select of root.querySelectorAll("[data-athlete-lab] select")) {{
+    const box = document.createElement("span");
+    const caption = document.createElement("span");
+    box.className = "lab-select";
+    caption.setAttribute("aria-hidden", "true");
+    select.before(box);
+    box.append(caption, select);
+    const sync = () => caption.textContent = select.selectedOptions[0].text;
+    sync();
+    select.addEventListener("change", sync);
+  }}
+  for (const table of root.querySelectorAll("[data-athlete-lab] .table")) {{
+    const hint = document.createElement("p");
+    hint.className = "muted";
+    hint.textContent = "Scroll across or use the arrow keys for more columns.";
+    table.before(hint);
+    if (window.ResizeObserver) {{
+      new ResizeObserver(() => hint.hidden = table.scrollWidth <= table.clientWidth).observe(table);
+    }}
+  }}
+}}
+prepareLab(document);
 function refreshLab(node) {{
   const lab = node.closest("[data-athlete-lab]");
   if (!lab) return;
@@ -399,10 +446,14 @@ function refreshLab(node) {{
       const blockedTime = cap !== null && cap < Number(plan.dataset.weeklyPeak);
       const blockedLoad = intensityCap !== null && intensityCap < Number(plan.dataset.hardPeak);
       const blocked = blockedTime || blockedLoad;
+      const originalFit = plan.querySelector("[data-lab-fit]");
+      if (originalFit) originalFit.hidden = invalid || blocked;
       warning.hidden = !(invalid || blocked);
       warning.textContent = invalid ? "Enter 0–36 available hours and 0–7 whole hard days, or leave blank." :
-        "This path needs up to " + plan.dataset.weeklyPeak + " hours and " + plan.dataset.hardPeak +
-        " hard days per week. The charts are withheld under the entered cap.";
+        "This path exceeds the entered " + (blockedTime && blockedLoad ? "hours and hard-day caps" :
+        blockedTime ? "hours cap" : "hard-day cap") + ". It needs up to " + plan.dataset.weeklyPeak +
+        " hours and " + plan.dataset.hardPeak + (plan.dataset.hardPeak === "1" ? " hard day" : " hard days") +
+        " per week. The charts are withheld.";
       plan.querySelector("[data-lab-results]").hidden = (invalid || blocked);
     }}
   }}
@@ -437,6 +488,7 @@ if (load) load.onclick = async () => {{
     const data = await response.text();
     if (!response.ok) throw new Error(data);
     document.getElementById("imported").innerHTML = data;
+    prepareLab(document.getElementById("imported"));
     show("imported"); status.textContent = "Local review loaded.";
   }} catch (error) {{
     document.getElementById("imported").innerHTML = "";

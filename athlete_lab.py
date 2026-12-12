@@ -208,6 +208,12 @@ def trend(label, unit, values, decimals=0):
     observed=[v for v in values if v is not None]
     if not observed:
         return f'<section class="panel"><h3>{esc(label)}</h3><p>Not supplied. No values inferred.</p></section>'
+    readout = []
+    for name, value in zip(("Start", "S1", "S2", "S3"), values):
+        display = ("—" if value is None else pretty_time(value*60) if unit == "h:mm:ss"
+                   else f"{value:.{decimals}f}")
+        value_label = ' aria-label="Not available"' if value is None else ""
+        readout.append(f'<div><dt>{name}</dt><dd{value_label}>{display}</dd></div>')
     minimum,maximum=min(observed),max(observed)
     pad=max((maximum-minimum)*.22,10**(-decimals))
     low,high=minimum-pad,maximum+pad
@@ -228,7 +234,9 @@ def trend(label, unit, values, decimals=0):
               for i,s in enumerate(("Start","S1","S2","S3"))]
     return (f'<section class="panel"><h3>{esc(label)}</h3><p class="kicker">{esc(unit)}</p>'
             f'<svg width="100%" viewBox="0 0 355 123" role="img" aria-label="{esc(label)} by season" '
-            'style="font:12px system-ui;fill:#23434a">'+"".join(nodes)+"</svg></section>")
+            'style="font:12px system-ui;fill:#23434a">'+"".join(nodes)+"</svg>"
+            '<dl class="checkpoint-values" aria-label="Checkpoint values">'
+            +"".join(readout)+"</dl></section>")
 
 
 def render_power(result, *, fiction=False):
@@ -303,8 +311,9 @@ def render_unified(payload, *, fiction=False):
             result.append(f"""
 <div data-lab-plan="{j}" data-weekly-peak="{peak:g}" data-hard-peak="{hardpeak:g}" {"hidden" if j else ""}>
 {decision}
-<section class="panel decision">{summary}<p><strong>Practical check:</strong> {esc(budget_note)}</p>
-<p data-lab-time-warning class="no" hidden></p></section>
+<section class="panel decision">{summary}
+<p{"" if first_season["flags"] else " data-lab-fit"}><strong>Practical check:</strong> {esc(budget_note)}</p>
+<p data-lab-time-warning role="status" class="no" hidden></p></section>
 <div data-lab-results>
 <section class="panel decision"><p class="kicker">Illustration · not a fitness forecast</p>
 <h2>Fitness checkpoints and race splits</h2>
@@ -314,11 +323,11 @@ including {pretty_time(t0["transitions"])} transitions.</p>
 from those inputs; the training evidence above does not generate the dashed lines.</p></section>
 <div class="grid">{graph}</div>
 <section class="panel"><h3>Conditional race splits by season</h3>
-<div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
+<div class="table" tabindex="0" aria-label="Conditional race splits"><table><thead><tr><th>Checkpoint</th><th>Swim</th><th>Bike</th><th>Run</th><th>Total</th></tr></thead>
 <tbody>{"".join(split_rows)}</tbody></table></div></section>
 <section class="panel"><h2>Training hours and season checkpoints</h2>
 <p>Change one lever at a time. Compare what the athlete completed against how they responded.</p>
-<div class="table" tabindex="0"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
+<div class="table" tabindex="0" aria-label="Training hours and season checkpoints"><table><thead><tr><th>Checkpoint</th><th>Planned training</th>
 <th>What to check</th></tr></thead>
 <tbody>{"".join(lines)}</tbody></table></div></section>
 </div></div>""")
@@ -333,7 +342,7 @@ from those inputs; the training evidence above does not generate the dashed line
 <details><summary>Other useful checks</summary><ul>{intro_details}</ul></details></section>
 {render_review(a["coaching"],fiction=fiction)}
 {render_power(a["power"],fiction=fiction)}
-<section class="controls"><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
+<section class="controls" data-lab-controls><label>Training scenario <select data-lab-plan-choice>{paths}</select></label>
 <label>Weekly hours available (optional cap)
 <input type="number" min="0" max="36" step="0.5" placeholder="Use scenario limits" data-lab-hours></label>
 <label>Hard days available (optional cap)
