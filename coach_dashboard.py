@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from cycling_decision import build_report, design_revision
-from training_scenarios import summarize, fictional, fictional_state
+from training_scenarios import summarize, fictional, fictional_state, training_strategy_demo
 from goal_limiters import assess, demo_goal, LIMITERS
 from season_view import demo_seasons, render_seasons
 from athlete_lab import make_fictional, render_unified
@@ -142,6 +142,20 @@ def render_scenarios(payload, *, demo=False):
     low, high = r["bands_pct"]
     groups = list(dict.fromkeys(x["recovery"] for x in r["scenarios"]))
     options = "".join(f'<option value="{i}">{html(label)}</option>' for i,label in enumerate(groups))
+    decision = r.get("decision")
+    constraints_card = ""
+    time_description = "Same scheduled cycling minutes across all plans."
+    if decision:
+        settings = decision["settings"]
+        time_description = ("Same-time substitutions and extra-time plans are shown separately against "
+                            + html(settings["reference_plan"]) + ".")
+        headline = html(decision["candidate"] or "No clear winner")
+        constraints_card = (f'<section class="panel decision"><p class="kicker">Decision under constraints</p>'
+                            f'<h2>{headline}</h2><p>{html(decision["reason"])}</p>'
+                            f'<p>Caps: <strong>{settings["weekly_cycling_hours"]:g} bike hours / week</strong> and '
+                            f'<strong>{settings["hard_days_per_week"]:g} hard days / week</strong>. '
+                            f'Reference: {html(settings["reference_plan"])}. '
+                            f'Worthwhile margin: {r["effective_w"]:.1f} W for the decision gate.</p></section>')
     sections = []
     leaders = []
     for i,label in enumerate(groups):
@@ -168,6 +182,17 @@ def render_scenarios(payload, *, demo=False):
                 value, band = (f'{c["delta"]:+.1f} W', f'{lo:+.1f} to {hi:+.1f} W')
             split = (f'<br><small>{c["intervals"]["long_min"]:g} long / {c["intervals"]["micro_min"]:g} '
                      '30/15 work min</small>' if c["intervals"] else "")
+            if decision:
+                d = next(x for x in decision["nearby_history"] if x["plan"] == c["plan"] and x["recovery"] == label)
+                ref = decision["settings"]["reference_plan"]
+                contrast = next((x for x in decision["contrasts"] if x["plan"] == c["plan"]
+                                 and x["versus"] == ref and x["recovery"] == label),None)
+                cmp = (f'<br><small>vs reference: {contrast["central_w"]:+.1f} W '
+                       f'({contrast["band_w"][0]:+.1f} to {contrast["band_w"][1]:+.1f}; '
+                       f'{contrast["comparison"]})</small>' if contrast else "")
+                sample = (f', observed mean {d["mean_change_w"]:+.1f} W' if d["blocks"] else "")
+                split += (f'<br><small>{c["weekly_hours"]:g} h/week · {c["hard_days"]:g} hard days · '
+                          f'{d["blocks"]} nearby blocks{sample}</small>' + cmp)
             table.append(f'<tr><th scope="row">{html(c["plan"])}{split}</th><td>{e:g} / {t:g} / {h:g} min<br>'
                          f'<small>{100*e/total:.0f}% / {100*t/total:.0f}% / {100*h/total:.0f}%</small></td>'
                          f'<td class="value">{value}</td><td>{band}</td><td>{c["draws"]}</td></tr>')
@@ -211,7 +236,8 @@ def render_scenarios(payload, *, demo=False):
 <section class="panel decision signal"><p class="kicker">{tag} · Next-block simulator</p>
 <h2>{r["days"]}-day projection: {html(r["metric"])}</h2>
 <p>Starting point: <strong>{start}</strong>, latest test {r["anchor_date"]}. This is test power, not an FTP estimate.
-Same scheduled cycling minutes across all plans. Estimates assume the dose is completed.</p>{state_card}</section>
+{time_description} Estimates assume the dose is completed.</p>{state_card}</section>
+{constraints_card}
 <section class="panel" data-recovery-view><h2>Compare training mixes</h2>
 <p><label>Recovery assumption <select data-recovery-choice>{options}</select></label></p>
 {"".join(sections)}
@@ -223,7 +249,8 @@ Same scheduled cycling minutes across all plans. Estimates assume the dose is co
 <p><strong>{r["eligible"]} of {len(r["history"])}</strong> blocks met the input checks.
 <strong>{r["checked"]}</strong> chronological comparisons; {r["skipped"]} outside the training history at that point.</p>
 <p>{replay}</p><p>{checks}</p><p><strong>Probability of correctness: not calibrated.</strong>
-Historical replay uses what was actually completed, not what the coach knew before the block.</p></section>
+Historical replay uses what was actually completed, not what the coach knew before the block.
+Nearby-block means are descriptive. Paired bands show fitted-model sensitivity only; they are not calibrated prediction intervals or proof of cause.</p></section>
 <section class="panel"><h2>Coach’s next check</h2>
 <p>Use {r["worthwhile_w"]:g} W as this bundle’s predeclared worthwhile change. Before choosing a plan,
 repeat the same late-effort benchmark and log completed dose, recovery and confounders.</p>
@@ -356,11 +383,17 @@ def dashboard_page(offline=False):
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
     views = '<div id="unified">' + render_unified(make_fictional(),fiction=True) + '</div>'
+    views += '<div id="strategy" hidden>' + render_scenarios(training_strategy_demo(), demo=True) + '</div>'
     views += '<div id="seasons" hidden>' + render_seasons(demo_seasons(),demo=True) + '</div>'
     views += '<div id="goal" hidden>' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
     views += '<div id="scenarios" hidden>' + render_scenarios(fixture, demo=True) + '</div>'
-    views += "".join(f'<div id="{key}" hidden>{render_scenarios(fictional_state(mode),demo=title)}</div>'
-                     for key,(title,mode) in variants.items())
+    for key,(title,mode) in variants.items():
+        payload = fictional_state(mode)
+        payload["decision_constraints"] = dict(weekly_cycling_hours=3,hard_days_per_week=2,
+                                               reference_plan="Mixed format")
+        for route in payload["plans"]:
+            route["hard_days_per_week"] = 2
+        views += f'<div id="{key}" hidden>{render_scenarios(payload,demo=title)}</div>'
     views += "".join(f'<div id="{key}" hidden>'
                     + render_report(item, revision, fictional=True) + '</div>' for key, item in demos.items())
     controls = ('<p>This file runs the demos offline. To load your own JSON, launch '
@@ -375,11 +408,12 @@ def dashboard_page(offline=False):
 <header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
 <p>Start with what’s holding the athlete back. Pick a training stimulus, then check whether it helped.</p></header>
 <nav class="controls" aria-label="Primary view"><button type="button" data-demo="unified" aria-pressed="true">Athlete dashboard</button>
+<button type="button" data-demo="strategy" aria-pressed="false">Compare training strategies</button>
 <details><summary>Earlier test and evidence views</summary>{buttons}</details></nav>
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
-const keys = ["unified","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 function refreshLab(node) {{
   const lab = node.closest("[data-athlete-lab]");
   if (!lab) return;
