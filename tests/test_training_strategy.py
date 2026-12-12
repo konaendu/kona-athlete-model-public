@@ -67,3 +67,51 @@ class StrategyTests(unittest.TestCase):
         p["plans"][0]["hard_days_per_week"]=1.5
         with self.assertRaises(ValueError):
             summarize(p)
+
+    def test_excluded_plan_does_not_hide_changes_below_the_leader(self):
+        p = training_strategy_demo()
+        page = render_report(p)
+        self.assertIn("4 of 5 fit the limits. 4 supported.", page)
+        self.assertIn("order of the estimates changes", page)
+        self.assertIn("Bike time exceeds budget", page)
+        p["decision_constraints"].update(hard_days_per_week=1, weekly_cycling_hours=7)
+        page = render_report(p)
+        self.assertIn("Hard-day cap exceeded", page)
+        self.assertIn("Fewer than two supported choices", page)
+        self.assertNotIn("same order", page)
+
+    def test_no_order_when_blocked_or_missing_evidence(self):
+        p = training_strategy_demo()
+        p["goal_metric"] = "fresh 5-minute test"
+        p["decision_constraints"].update(weekly_cycling_hours=6.5, hard_days_per_week=0)
+        page = render_report(p)
+        self.assertIn("0 supported", page)
+        self.assertIn("fresh 5-minute test", page)
+        self.assertNotIn("late-effort", page)
+        self.assertNotIn("stable ordering", page)
+        self.assertNotIn("same order", page)
+        p["decision_constraints"].update(weekly_cycling_hours=10, hard_days_per_week=2)
+        page = render_report(p)
+        self.assertIn("5 of 5 fit the limits. 4 supported.", page)
+        self.assertIn("Evidence is missing", page)
+        self.assertIsNone(summarize(p)["decision"]["candidate"])
+        p["history"] = []
+        page = render_report(p)
+        self.assertIn("5 of 5 fit the limits. 0 supported.", page)
+        self.assertNotIn("same order", page)
+
+    def test_fictional_budget_restores_gate_and_never_ranks_missing_data(self):
+        from budget_review import budget_case
+        p = training_strategy_demo()
+        outputs = []
+        for hours in (8.5, 7, 8.5, 6.5):
+            p["decision_constraints"]["weekly_cycling_hours"] = hours
+            outputs.append(budget_case(summarize(p), "High strain", 8.5))
+        self.assertEqual(outputs[0], outputs[2])
+        self.assertIn("Compare 4 options", outputs[0])
+        self.assertIn("Compare 3 options", outputs[1])
+        self.assertIn("-3.2 W", outputs[1])
+        self.assertIn("vs starting test", outputs[1])
+        self.assertNotIn("still fits", outputs[3])
+        self.assertIn("No comparison", outputs[3])
+        self.assertNotIn("same order", outputs[3])

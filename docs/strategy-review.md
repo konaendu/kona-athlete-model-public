@@ -60,3 +60,20 @@ Train2Adapt gate in [data sources](data-sources.md) is not replaced by this
 example. Next evidence step: consented local exports, a fixed outcome and
 baseline protocol, chronological checkpoints chosen before scoring, and new
 held-out data after any tuning. Keep real files and reports out of the repo.
+
+## Fictional bike budget check
+
+Use **Compare training strategies** or export the focused example with
+`python3 coach_dashboard.py --strategy-html bike-budget.html`. The rider
+is independent of every dashboard selection and local file. Each menu
+combination is precomputed by the original Python decision rule. Changing
+recovery selects one table while the decision still considers every case.
+
+In a one-minute review, read the reference and limits, compare the 7 and
+8.5 h/week averages across the entire 28-day block, change the recovery
+assumption and open the evidence. Compare each option to the current mix
+and separately to the starting power test. The 8-hour alternative dropping
+out leaves the 7-hour plan feasible. A 6.5-hour cap blocks the reference.
+A 10-hour cap exposes a plan with insufficient evidence. No plan is saved,
+no workouts change and there are no alerts. A changed weekly calendar
+requires a separate dated schedule and availability report for that week.

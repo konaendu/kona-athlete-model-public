@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 
 from cycling_decision import build_report, design_revision
-from training_scenarios import summarize, fictional, fictional_state, training_strategy_demo
+from training_scenarios import summarize, fictional, fictional_state
+from budget_review import budget_review, budget_page, BUDGET_STYLE, BUDGET_SCRIPT, ordering_note
 from goal_limiters import assess, demo_goal, LIMITERS
 from season_view import demo_seasons, render_seasons
 from athlete_lab import make_fictional, render_unified
@@ -136,8 +137,8 @@ def render_scenarios(payload, *, demo=False):
                       f'VLamax {state["vlamax_mmol_l_s"]:g} mmol/L/s (protocol estimate). '
                       f'Last measured HRV ratio: {state["hrv_ratio"]:.2f}× own baseline. '
                       f'Profile date {state["test_date"]}; HRV date {state["hrv_date"]}.</p>')
-    mode = ("Test equal high-band minutes as long efforts, 30/15 work bouts, or a mix. "
-            "For an aerobic-power question, use a repeatable fresh 5-minute test as one possible target; for durability, keep the late-effort outcome. These demos use late-effort power. No interval cadence, power or frequency is prescribed." if state else
+    mode = ("Compare long efforts, 30/15 work bouts or a mix at equal high-band minutes. "
+            "The HRV values are assumptions relative to the rider’s baseline." if state else
             "VO₂max and VLamax are not used in this dose-only view. Open an athlete profile example to see the separate test.")
     low, high = r["bands_pct"]
     groups = list(dict.fromkeys(x["recovery"] for x in r["scenarios"]))
@@ -150,33 +151,32 @@ def render_scenarios(payload, *, demo=False):
         time_description = ("Same-time substitutions and extra-time plans are shown separately against "
                             + html(settings["reference_plan"]) + ".")
         headline = html(decision["candidate"] or "No clear winner")
+        ref_case = next(c for c in r["scenarios"] if c["plan"] == settings["reference_plan"])
+        explanation = (decision["reason"] if ref_case["feasible"] else
+                       f'{ref_case["reason"]} Review the limits or choose a feasible reference and compare again.')
         constraints_card = (f'<section class="panel decision"><p class="kicker">Decision under constraints</p>'
-                            f'<h2>{headline}</h2><p>{html(decision["reason"])}</p>'
-                            f'<p>Caps: <strong>{settings["weekly_cycling_hours"]:g} bike hours / week</strong> and '
+                            f'<h2>{headline}</h2><p>{html(explanation)}</p>'
+                            f'<p>Average bike budget over {r["days"]} days: <strong>{settings["weekly_cycling_hours"]:g} h/week</strong> and '
                             f'<strong>{settings["hard_days_per_week"]:g} hard days / week</strong>. '
                             f'Reference: {html(settings["reference_plan"])}. '
                             f'Worthwhile margin: {r["effective_w"]:.1f} W for the decision gate.</p></section>')
     sections = []
-    leaders = []
     for i,label in enumerate(groups):
         cases = [x for x in r["scenarios"] if x["recovery"] == label]
         table = []
-        values = sorted((c for c in cases if c["delta"] is not None), key=lambda c:c["delta"], reverse=True)
-        if len(values) == len(cases):
-            lead = values[0]
-            spread = lead["delta"] - values[-1]["delta"]
-            leaders.append(lead["plan"])
-            takeaway = (f'Central estimates span {spread:.1f} W across the three-band mixes. '
-                        + (f'That is below the {r["worthwhile_w"]:g} W worthwhile-change setting.'
-                           if spread < r["worthwhile_w"] else
-                           'That is large enough to investigate, not proof of a better plan.'))
+        feasible = sum(c["feasible"] for c in cases)
+        values = [c["delta"] for c in cases if c["feasible"] and c["delta"] is not None]
+        takeaway = f"{feasible} of {len(cases)} fit the limits. {len(values)} supported. "
+        if len(values) < 2:
+            takeaway += "Fewer than two supported choices. No comparison."
         else:
-            takeaway = "No all-plan comparison under this recovery assumption."
+            takeaway += f"Estimates span {max(values)-min(values):.1f} W among supported choices."
         for c in cases:
             e,t,h = c["minutes"]
             total = e+t+h
             if c["range_w"] is None:
-                value, band = "Withheld", html(c["reason"])
+                value = "Outside limits" if not c["feasible"] else "Evidence insufficient"
+                band = html(c["reason"])
             else:
                 lo,hi = c["range_w"]
                 value, band = (f'{c["delta"]:+.1f} W', f'{lo:+.1f} to {hi:+.1f} W')
@@ -187,7 +187,8 @@ def render_scenarios(payload, *, demo=False):
                 ref = decision["settings"]["reference_plan"]
                 contrast = next((x for x in decision["contrasts"] if x["plan"] == c["plan"]
                                  and x["versus"] == ref and x["recovery"] == label),None)
-                cmp = (f'<br><small>vs reference: {contrast["central_w"]:+.1f} W '
+                ref_label = "current mix" if ref == "Keep the current mix" else html(ref)
+                cmp = (f'<br><small>vs {ref_label}: {contrast["central_w"]:+.1f} W '
                        f'({contrast["band_w"][0]:+.1f} to {contrast["band_w"][1]:+.1f}; '
                        f'{contrast["comparison"]})</small>' if contrast else "")
                 sample = (f', observed mean {d["mean_change_w"]:+.1f} W' if d["blocks"] else "")
@@ -206,7 +207,7 @@ def render_scenarios(payload, *, demo=False):
                         + (f' Starting HRV: {cases[0]["hrv_ratio"]:.2f}× own baseline (scenario).'
                            if cases[0]["hrv_ratio"] is not None else "")
                         + '</p><div class="table" tabindex="0">'
-                        '<table><thead><tr><th>Plan</th><th>Easy / threshold band / high</th><th>Estimated change</th>'
+                        '<table><thead><tr><th>Plan</th><th>Easy / threshold band / high</th><th>Change vs starting test</th>'
                         '<th>Middle 80% of draws</th><th>Draws</th></tr></thead><tbody>'+"".join(table)+
                         '</tbody></table></div><p>'+html(takeaway)+'</p>'+warning+'</div>')
     replay = "No comparable holdouts yet."
@@ -224,9 +225,7 @@ def render_scenarios(payload, *, demo=False):
                     f'<td>{html(b["flag"] or "Included")}</td></tr>')
     checks = ("The replay cleared the required comparisons. That is not prospective validation or proof of a better plan."
               if r["passes"] else "No evidence strong enough to use this model to compare plans yet.")
-    sensitivity = ("The plan with the highest central estimate changes across recovery assumptions."
-                   if len(set(leaders)) > 1 else
-                   "A stable ordering in these scenarios still does not establish an individual treatment effect.")
+    sensitivity = ordering_note(r["scenarios"])
     start = (f'{r["anchor_w"]:.1f} W average across {r["anchor_count"]} comparable tests '
              f'(sample spread: {r["anchor_sd"]:.1f} W SD)' if r["anchor_count"] > 1 else
              f'{r["anchor_w"]:g} W from one test')
@@ -240,6 +239,7 @@ def render_scenarios(payload, *, demo=False):
 {constraints_card}
 <section class="panel" data-recovery-view><h2>Compare training mixes</h2>
 <p><label>Recovery assumption <select data-recovery-choice>{options}</select></label></p>
+<p role="status" aria-live="polite" aria-atomic="true" data-recovery-status></p>
 {"".join(sections)}
 <p class="muted">Bands relative to the recorded threshold reference: easy below {low:g}%, threshold-focused
 {low:g}–under {high:g}%, high at or above {high:g}%. These cutoffs define the inputs, not recommended intensities.</p>
@@ -248,12 +248,11 @@ def render_scenarios(payload, *, demo=False):
 <div class="grid"><section class="panel"><h2>What the history supports</h2>
 <p><strong>{r["eligible"]} of {len(r["history"])}</strong> blocks met the input checks.
 <strong>{r["checked"]}</strong> chronological comparisons; {r["skipped"]} outside the training history at that point.</p>
-<p>{replay}</p><p>{checks}</p><p><strong>Probability of correctness: not calibrated.</strong>
-Historical replay uses what was actually completed, not what the coach knew before the block.
+<p>{replay}</p><p>{checks}</p><p>Historical replay uses what was actually completed, not what the coach knew before the block.
 Nearby-block means are descriptive. Paired bands show fitted-model sensitivity only; they are not calibrated prediction intervals or proof of cause.</p></section>
 <section class="panel"><h2>Coach’s next check</h2>
-<p>Use {r["worthwhile_w"]:g} W as this bundle’s predeclared worthwhile change. Before choosing a plan,
-repeat the same late-effort benchmark and log completed dose, recovery and confounders.</p>
+<p>Use {r["effective_w"]:g} W as the comparison margin. Repeat the configured benchmark
+(<strong>{html(r["metric"])}</strong>) under matched conditions. Log completed training, recovery and confounders.</p>
 <p>{mode}</p><p>The model does not diagnose a limiter, optimize physiology, or prescribe a plan.</p></section></div>
 <section class="panel"><details><summary>Inspect completed training history ({len(rows)} blocks)</summary>
 <div class="table" tabindex="0"><table><thead><tr><th>Block ending</th><th>Easy / threshold / high (min)</th>
@@ -383,7 +382,7 @@ def dashboard_page(offline=False):
     buttons = buttons[:i] + profiles + buttons[i:]
     fixture = fictional()
     views = '<div id="unified">' + render_unified(make_fictional(),fiction=True) + '</div>'
-    views += '<div id="strategy" hidden>' + render_scenarios(training_strategy_demo(), demo=True) + '</div>'
+    views += '<div id="strategy" hidden>' + budget_review() + '</div>'
     views += '<div id="seasons" hidden>' + render_seasons(demo_seasons(),demo=True) + '</div>'
     views += '<div id="goal" hidden>' + render_goal(demo_goal(),summarize(fixture)["scenarios"],demo=True) + '</div>'
     views += '<div id="scenarios" hidden>' + render_scenarios(fixture, demo=True) + '</div>'
@@ -404,7 +403,7 @@ def dashboard_page(offline=False):
                 '<p>Accepts Cycling Analyzer Download JSON Kona cycling evidence, scenario history, goal-review, season-plan, or unified athlete JSON. Processing stays on this computer.</p>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kona · Coaching test bench</title>
-<style>{STYLE}</style></head><body><main>
+<style>{STYLE}{BUDGET_STYLE}</style></head><body><main>
 <header><p class="kicker">Kona Endurance / Research preview 01</p><h1>Is the training working?</h1>
 <p>Start with what’s holding the athlete back. Pick a training stimulus, then check whether it helped.</p></header>
 <nav class="controls" aria-label="Primary view"><button type="button" data-demo="unified" aria-pressed="true">Athlete dashboard</button>
@@ -413,6 +412,7 @@ def dashboard_page(offline=False):
 <section class="controls" aria-label="File import">{controls}<p id="status" role="status"></p></section>
 {views}<div id="imported" hidden></div></main>
 <script>
+{BUDGET_SCRIPT}
 const keys = ["unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 function refreshLab(node) {{
   const lab = node.closest("[data-athlete-lab]");
@@ -449,6 +449,9 @@ document.addEventListener("change", e => {{
   if (!e.target.matches("[data-recovery-choice]")) return;
   const view = e.target.closest("[data-recovery-view]");
   view.querySelectorAll("[data-recovery-case]").forEach(n => n.hidden = n.dataset.recoveryCase !== e.target.value);
+  const current = view.querySelector("[data-recovery-case]:not([hidden])");
+  view.querySelector("[data-recovery-status]").textContent =
+    e.target.selectedOptions[0].text + " · " + current.querySelector(".table + p").textContent;
 }});
 function show(key) {{
   keys.forEach(k => document.getElementById(k).hidden = k !== key);
@@ -529,8 +532,13 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--demo-html", type=Path, help="Write the offline fictional demo and exit.")
+    export = parser.add_mutually_exclusive_group()
+    export.add_argument("--demo-html", type=Path, help="Write the offline fictional demo and exit.")
+    export.add_argument("--strategy-html", type=Path, help="Write just the fictional bike budget check and exit.")
     args = parser.parse_args()
+    if args.strategy_html:
+        args.strategy_html.write_text(budget_page(), encoding="utf-8")
+        return
     if args.demo_html:
         args.demo_html.write_text(dashboard_page(offline=True), encoding="utf-8")
         return

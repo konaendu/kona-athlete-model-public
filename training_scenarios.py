@@ -89,6 +89,17 @@ def decision_settings(p, plans):
     return dict(weekly_cycling_hours=hours, hard_days_per_week=cap, reference_plan=reference)
 
 
+def constraint_reason(settings, week_hours, hard_days):
+    if settings is None:
+        return None
+    reasons = []
+    if week_hours > settings["weekly_cycling_hours"] + 1e-8:
+        reasons.append(f'Bike time exceeds budget ({week_hours:g} vs {settings["weekly_cycling_hours"]:g} h/week on average).')
+    if hard_days > settings["hard_days_per_week"]:
+        reasons.append(f'Hard-day cap exceeded ({hard_days:g} vs {settings["hard_days_per_week"]:g} per week).')
+    return " ".join(reasons) or None
+
+
 def paired_decision(settings, scenarios, batches, features, depths, worthwhile):
     """Only prefer a route that clears all feasible rivals in all tested recovery states."""
     names = list(dict.fromkeys(c["plan"] for c in scenarios if c["feasible"]))
@@ -277,9 +288,9 @@ def summarize(p):
     effective_w = max(worthwhile, 2*stdev(anchor_values)) if repeats else worthwhile
     for name,label,mins,n,x,intervals,hrv,hard in candidates:
         week_hours = sum(mins)*7/days/60
-        allowed = (settings is None or (week_hours <= settings["weekly_cycling_hours"] + 1e-8
-                                        and hard <= settings["hard_days_per_week"]))
-        why = ("Exceeds weekly cycling hours or hard-day cap." if not allowed else
+        limit = constraint_reason(settings, week_hours, hard)
+        allowed = limit is None
+        why = (limit if not allowed else
                "Current benchmark is stale." if not freshness else
                "Training-and-strain combination is outside observed support." if not rows or not supported(x,rows,width) else
                "Replay is too thin or did not beat the required comparison models." if not passes else None)
