@@ -193,8 +193,10 @@ def snapshot(athlete, timezone_name, selections):
             issues.append(dict(source=source, status="unsupported"))
             return
         seen[key] = result
-        for item in result:
+        for index, item in enumerate(result):
             item.update(sources=[source], file_hash=key[:16])
+            if item["kind"] == "trace":
+                item["trace_id"] = digest(f"{athlete}|{key}|{index}".encode())[:32]
             rows.append(item)
 
     def handle(source, name, stream):

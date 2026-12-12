@@ -6,10 +6,11 @@ from sys import executable
 from tempfile import TemporaryDirectory
 
 
-def sample(kind="activity", start=None, sport="cycling", serial=22, distance=24000, samples=True):
+def sample(kind="activity", start=None, sport="cycling", serial=22, distance=24000, samples=True, minutes=60):
     from garmin_fit_sdk import Encoder, Profile
     start = start or datetime(2026,12,10,4,30,tzinfo=timezone.utc)
-    finish = start + timedelta(hours=1)
+    seconds = minutes * 60
+    finish = start + timedelta(seconds=seconds)
     writer = Encoder()
     def add(key, **fields):
         writer.write_mesg({"mesg_num": Profile["mesg_num"][key], **fields})
@@ -20,12 +21,12 @@ def sample(kind="activity", start=None, sport="cycling", serial=22, distance=240
             target_type="open", intensity="active")
     else:
         if samples:
-            for i in (0, 1200, 2400, 3599):
+            for i in (0, seconds//3, 2*seconds//3, seconds-1):
                 add("RECORD", timestamp=start+timedelta(seconds=i), position_lat=123456789,
                     position_long=123450001, power=145, heart_rate=135)
-        add("SESSION", sport=sport, start_time=start, timestamp=finish, total_timer_time=3600,
-            total_elapsed_time=3600, total_distance=distance)
-        add("ACTIVITY", timestamp=finish, num_sessions=1, total_timer_time=3600)
+        add("SESSION", sport=sport, start_time=start, timestamp=finish, total_timer_time=seconds,
+            total_elapsed_time=seconds, total_distance=distance)
+        add("ACTIVITY", timestamp=finish, num_sessions=1, total_timer_time=seconds)
     return bytes(writer.close())
 
 

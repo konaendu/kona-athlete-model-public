@@ -88,6 +88,28 @@ terms and athlete permission still govern each use. Restricted details stay
 withheld. No other athlete has access through this prototype and no records
 are used to train a model.
 
+## A missing file in a 300-minute week
+
+Run `.venv/bin/python -m checks.sample_week` from the repository root. The
+example uses temporary FIT files and explicit, fictional trace-to-workout
+links. The weekly review is a separate Python function. It needs the
+selected plan and a human-verified match for each recording. The scanner
+does not guess which workout happened or modify a calendar.
+
+| Evidence available | Logged | Unresolved | Coach action |
+| --- | ---: | ---: | --- |
+| Only a verified ride | 180 min | 120 min | Ask whether the run happened. |
+| Athlete confirms the run was skipped for work | 180 min | 0 min | Retain the original 300-minute plan and the dated reason for the change. |
+| Instead, a late run on Friday is linked to Thursday’s slot | 270 min | 30 min | Check the remaining time. The same FIT copied twice contributes once. |
+| A second device also recorded the verified run | 270 min | 30 min | Inspect the candidate copy. Only the previously verified trace is retained. |
+
+These are alternative cases. Without a verified primary, the two overlapping
+files are both withheld. Prior verification must be supplied explicitly for
+the same athlete, calendar, time zone and recording. Extra minutes in one
+session do not explain another missing log. No case changes race pace or
+produces an adherence score. This example runs locally, apart from the
+fictional season calendar.
+
 ## Future automation
 
 TrainingPeaks remains the coaching calendar. The export workflow needs no
