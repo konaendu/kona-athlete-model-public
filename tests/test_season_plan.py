@@ -33,6 +33,19 @@ class SeasonPlanTests(unittest.TestCase):
                     self.assertIsNone(row["completed"])
                     self.assertIsNone(row["point"])
 
+    def test_weekly_sheet_and_historical_knowledge_boundaries(self):
+        for path in self.data["paths"]:
+            for row in path["weeks"]:
+                self.assertEqual(row["as_of"],min(row["end"],str(AS_OF)))
+                self.assertTrue(row["focus"] and row["fallback"])
+                known = [r for r in self.data["tests"] if r["known_on"]<=row["as_of"] and not r["reason"]]
+                self.assertEqual(row["latest"],known[-1] if known else None)
+                self.assertLessEqual(row["cap"]["source"],row["as_of"])
+                if row["point"]:
+                    self.assertLessEqual(row["point"]["known_on"],row["as_of"])
+        self.assertEqual(self.regular["weeks"][0]["latest"]["date"], "2026-06-13")
+        self.assertEqual(self.regular["weeks"][22]["latest"]["date"], "2026-11-14")
+
     def test_conditional_ride_never_makes_an_athlete_commitment(self):
         self.assertEqual((self.regular["peak"], self.extra["peak"]), (480,540))
         self.assertEqual(self.extra["minutes"]-self.regular["minutes"], 12*60)

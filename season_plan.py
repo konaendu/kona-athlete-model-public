@@ -152,6 +152,23 @@ def measure(rows, cap, *, race=False):
     return dict(sport=sport, total=total, hard=hard, failures=failures)
 
 
+# Short weekly prompts are written for this example only. No inferred prescriptions.
+GUIDE = {
+    "Assess": ("Repeat the same setup", "If the setup changes, defer comparison."),
+    "Base": ("Practise a relaxed transition", "If rushed, protect recovery."),
+    "Build": ("Start the run evenly", "If time is tight, review the ride first."),
+    "Reset": ("Restore the routine", "If travel runs late, keep the day off."),
+    "Race build": ("Hold an even bike effort", "If recovery slips, review the shorter option."),
+    "Rehearse": ("Practise fueling and transitions", "If time is short, preserve the rehearsal cues."),
+    "Recovery": ("Keep easy days easy", "Leave missed time behind."),
+    "Travel": ("Protect travel days", "If delayed, keep the next rest day."),
+    "Shift": ("Work around Saturday’s shift", "If the window closes, review with the coach."),
+    "Checkpoint": ("Match the ride and run", "If the setup differs, defer comparison."),
+    "Taper": ("Keep familiar routines", "If disrupted, skip catch-up work."),
+    "Race": ("Review the race routine", "If conditions change, revisit execution together."),
+}
+
+
 def review_week(week, recordings, tests, extra=False, friday=None):
     start = monday(week)
     end = start + timedelta(days=6)
@@ -210,7 +227,9 @@ def review_week(week, recordings, tests, extra=False, friday=None):
         choice, reason = "Review", "The week is incomplete. Confirm availability and recovery with Maya."
     next_check = next((str(monday(w)+timedelta(days=5)) for w in sorted(TESTS)
                        if monday(w)+timedelta(days=5) > min(end, AS_OF) and w >= week), None)
+    focus, fallback = GUIDE[pattern(week)]
     return dict(week=week, start=str(start), end=str(end), block=block(week), kind=pattern(week),
+                as_of=str(min(end, AS_OF)), focus=focus, fallback=fallback,
                 selected=selected["total"], cap=cap, sessions=proposed, logged=logged,
                 completed=completed if logged else None, missing=len(missing), current=actual_limits["failures"],
                 choice=choice, reason=reason, due=due, point=point, latest=latest, next_check=next_check, **view)

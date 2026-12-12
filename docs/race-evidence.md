@@ -12,7 +12,7 @@ be accumulated into race outcomes or a physiological trajectory.
 
 ## Acceptance examples
 
-Open **Race evidence** in the offline walkthrough. The full-distance example
+Open **More demos → Race evidence** in the offline walkthrough. The full-distance example
 is separate from Maya’s 70.3 and from the illustrative time chart.
 
 * A credible 14:00 result and a 9:00 goal about a year later show
@@ -28,11 +28,12 @@ is separate from Maya’s 70.3 and from the illustrative time chart.
   problem. With no valid history, omit the gap. Outside the supported race
   class, athlete range, course or horizon, abstain. Do not borrow a faster
   athlete's response or extrapolate another distance.
-* Show the source of each scenario in a provenance column. Leave unsupported
-  split cells empty with accessible labels, explain the missing evidence
-  and propose one next measurement. Changing capacity or finding a missing
+* When every estimate is withheld, replace the empty grid with a sentence
+  explaining what to check next. Under **Scenario sources and training records**
+  retain the provenance column for each scenario. Do not render unsupported
+  numerical splits. Changing capacity or finding a missing
   recording cannot by itself justify a new estimate.
-* The 9:30 anchor, 9:15–9:25 and 9:30–9:40 ranges in **Race times** are
+* The 9:30 anchor, 9:15–9:25 and 9:30–9:40 ranges in **Illustrative race times** are
   explicitly fictional inputs. They never populate this evidence review,
   act as priors, or vary with a requested goal. No statistical meaning is
   attached to the shading.

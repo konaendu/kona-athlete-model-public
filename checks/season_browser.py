@@ -57,27 +57,36 @@ def budget_test(p):
     print("Budget PASS",viewport(p))
 
 
-def season_test(p,errors):
-    pane=p.locator("#planner")
-    def text(s):return pane.locator(s).text_content()
-    def click(s):pane.locator(s).click()
-    def week(n):pane.locator("#choose-week").select_option(str(n))
-    assert pane.is_visible() and p.locator("#strategy").is_hidden()
-    assert "Saturday shift" in text("#week-preview") and "7 h available" in text("#week-preview")
-    assert "3 h 45 min" in text(".weekly-data") and "Approval pending" in text("#why")
-    assert "18 s/km" in text("#latest-gap") and "8 s/km" in text("#gap-note")
-    assert "19 Dec 2026" in text("#next")
-    fits(p)
-    assert pane.locator(".draft-days li").count()==7
-    assert pane.locator(".draft-days .changed").count()==1
-    assert "Wed 16" in text(".draft-days .changed") and "30 min" in text(".draft-days .changed")
-    assert "9:15–9:25" in text(".race-keys") and "9:30–9:40" in text(".race-keys")
-    assert "No accounts" in text("#source-panel")
-    card = pane.locator("#forecast-card")
+def open_extra(page, name):
+    menu = page.locator("nav details summary")
+    menu.focus()
+    page.keyboard.press("Enter")
+    fits(page)
+    option = page.locator(f'[data-demo="{name}"]')
+    assert option.is_visible()
+    option.focus()
+    page.keyboard.press("Enter")
+    assert page.locator("#"+name).is_visible() and page.locator("#planner").is_hidden()
+    fits(page)
+
+
+def separate_examples(p):
+    open_extra(p,"trail")
+    trail = p.locator("#trail")
+    assert trail.locator("li").count()==4
+    assert "km" not in trail.inner_text()
+    assert all(word in trail.inner_text() for word in ("on feet","ascent","technical descent","fueling","Travel"))
+    open_extra(p,"race-section")
+    keys = p.locator(".race-keys").inner_text()
+    assert "9:15–9:25" in keys and "9:30–9:40" in keys
+    open_extra(p,"forecast-card")
+    card = p.locator("#forecast-card")
+    def text(s):return card.locator(s).text_content()
     evidence = card.locator("#forecast-facts")
     assert "14:00" in text("#past-result") and "5:00 faster" in text("#goal-gap")
     assert text("#goal-answer") == "9:00 is a goal; current evidence does not support it for this race date."
-    assert card.locator("[data-estimate]").count()==12
+    assert not card.locator("[data-estimate],table:visible").count()
+    assert "No finish or split forecast yet" in text("#forecast-next")
     assert "Provenance" in text("#forecast-output")
     html = evidence.inner_html()
     card.locator("#forecast-goal").focus()
@@ -91,10 +100,52 @@ def season_test(p,errors):
         card.locator("#forecast-context").select_option(str(i))
         assert reason in text("#past-result") and "14:00" not in text("#past-result")
         assert "No comparable" in text("#goal-gap") and text("#forecast-next")
-        assert card.locator("[data-estimate]").all_text_contents()==[""]*12
+        assert not card.locator("[data-estimate]").count()
+        assert "No finish or split forecast yet" in text("#forecast-next")
         fits(p)
     card.locator("#forecast-context").select_option("0")
     card.locator("summary").click()
+
+
+def season_test(p,errors):
+    pane=p.locator("#planner")
+    def text(s):return pane.locator(s).text_content()
+    def click(s):pane.locator(s).click()
+    def week(n):pane.locator("#choose-week").select_option(str(n))
+    assert pane.is_visible() and p.locator("#strategy").is_hidden()
+    assert pane.locator("#week-preview span").all_text_contents()==["Planned8 h","Available7 h","Proposed7 h"]
+    assert "3 h 45 min" in text(".weekly-data") and "unchanged until coach approval" in text("#why")
+    assert "This week" in text("#strip-title") and "5 Dec 2026" in text("#latest-gap")
+    assert pane.locator(".decision-strip").evaluate("""e=>e.getBoundingClientRect().bottom <=
+        document.querySelector(".timeline").getBoundingClientRect().top &&
+        [e, ...e.querySelectorAll("*")].every(k=>!k.offsetWidth ||
+          (k.getBoundingClientRect().right<=innerWidth+1 && k.getBoundingClientRect().left>=-1))""")
+    assert not pane.locator("#sources").evaluate("n=>n.open")
+    assert pane.locator("#season-rows button").count()==3
+    assert pane.locator("[role=status]").get_attribute("aria-live")=="polite"
+    pane.locator('[data-path="1"]').focus()
+    p.keyboard.press("Enter")
+    assert "Week 25" in text("#week-number") and "Week 25" in text("[role=status]")
+    assert "8 h planned. 7 h available. 7 h proposed" in text("[role=status]")
+    assert "Jump to first changed week · W29" in text("#first-change")
+    p.keyboard.press("Tab")
+    assert pane.locator("#first-change").evaluate("e=>e===document.activeElement")
+    p.keyboard.press("Enter")
+    assert "Week 29" in text("#week-number")
+    click("#checkin")
+    assert pane.locator('[data-path="0"]').get_attribute("aria-pressed")=="true"
+    assert "Week 25" in text("#week-number") and pane.locator("#first-change").is_hidden()
+    assert "Current schedule" in text("[role=status]") and "Week 25" in text("[role=status]")
+    assert pane.locator("#choice").evaluate("e=>e===document.activeElement")
+    assert "18 s/km" in text("#latest-gap") and "8 s/km" in text("#gap-note")
+    assert "19 Dec 2026" in text("#next")
+    fits(p)
+    assert pane.locator(".draft-days li").count()==7
+    assert pane.locator(".draft-days .changed").count()==1
+    assert "Wed 16" in text(".draft-days .changed") and "30 min" in text(".draft-days .changed")
+    assert "No accounts" in text("#source-panel")
+    assert not pane.locator("#forecast-card,#race-section,#trail").count()
+    assert not p.locator('[data-demo="strategy"]').is_visible()
     assert p.locator(".kona-mark img").evaluate("img=>img.complete && img.naturalWidth>0")
     pane.locator("#week-shortcut").focus()
     p.keyboard.press("Enter")
@@ -108,12 +159,28 @@ def season_test(p,errors):
     assert "Week 23" in text("#week-number") and "unavailable" in text("#coach-check") and "Retest" in text("#choice"),(text("#week-number"),text("#coach-check"),text("#choice"))
     click("#earlier")
     assert "missing" in text("#why") and "Log missing" in text(".week-grid")
+    click("#sources summary")
+    click("#source-panel summary")
+    assert "14 Nov 2026" in text("#latest-gap") and "20 s/km" in text("#latest-gap")
+    assert "18 s/km" not in pane.inner_text() and "150 distinct" not in pane.inner_text()
+    assert not pane.locator("#friday-review").is_visible()
+    week(1)
+    assert "13 Jun 2026" in text("#latest-gap") and "27 s/km" in text("#latest-gap")
+    assert "5 Dec 2026" not in pane.inner_text() and "7 h proposed" not in pane.inner_text()
+    assert not pane.locator('#milestones [data-week="25"]').count()
+    assert pane.locator(".week-bars em").evaluate_all("es=>es.slice(1).every(e=>e.style.height==='0%')")
+    click("#source-panel summary")
+    click("#sources summary")
+    click('[data-row="2"]')
+    assert "Week 2" in text("#week-number")
     click("#checkin")
     click(".milestone-jump summary")
     fits(p)
     click('[data-week="27"]')
     assert "Travel" in text("#week-number") and pane.locator("#week-title").evaluate("n=>n===document.activeElement")
     click('[data-path="1"]')
+    assert "Week 27" in text("#week-number")
+    click("#first-change")
     assert "Week 29" in text("#week-number") and "Confirm time" in text("#choice") and "9 h" in text(".weekly-data")
     assert "4 h" in text(".week-grid") and "3 h" in text(".week-grid")
     fits(p)
@@ -123,12 +190,12 @@ def season_test(p,errors):
     assert not pane.locator(".coach-only:visible").count() and "Working hypothesis" not in pane.inner_text()
     assert "Granola" not in pane.inner_text() and not pane.locator("#friday-review").is_visible()
     click("#checkin")
-    assert "Confirm Saturday" in text("#choice") and "Draft 2 h" not in text(".week-grid")
+    assert "Check Saturday" in text("#choice") and "Draft 2 h" not in text(".week-grid")
     assert "Why this week" in text("#coach-check")
     assert "8 h planned" in text("#week-peak") and "8 h planned" in text("[role=status]")
     assert "draft" not in pane.inner_text().lower()
     assert "9:15" not in pane.inner_text() and not pane.locator("#race-section").is_visible()
-    assert not card.is_visible()
+    assert "Proposed" not in text("#week-preview") and "three-hour ride" in text("#why")
     week(26)
     assert "5 h 30 min planned" in text("#week-peak") and "Confirm Wednesday" in text("#choice")
     assert "Draft 30 min" not in text(".week-grid")
@@ -154,7 +221,11 @@ def season_test(p,errors):
             for (let i=1;i<=52;i++){
               weeks.value=i;
               weeks.dispatchEvent(new Event("change"));
-              if (root.querySelectorAll('.day-box').length!==7 ||
+              const week = JSON.parse(document.querySelector("#season-fixture").textContent).paths[path].weeks[i-1];
+              if (!root.querySelector("#latest-gap").textContent.includes(week.latest.change+" s/km") ||
+                  (i<25 && (root.querySelector("#friday-review").offsetHeight>0 ||
+                  Array.from(root.querySelectorAll(".week-bars em")).slice(i).some(e=>e.style.height!=="0%"))) ||
+                  root.querySelectorAll('.day-box').length!==7 ||
                   !root.querySelector('#week-number').textContent.includes('Week '+i+' ·') ||
                   document.documentElement.scrollWidth>innerWidth+1 ||
                   /NaN|undefined|Invalid Date/.test(root.innerText))
@@ -192,10 +263,10 @@ def main():
                 page.evaluate("document.documentElement.style.zoom='200%'")
                 assert viewport(page)[2]=="2"
             season_test(page,errors)
-            page.locator('[data-demo="strategy"]').click()
+            separate_examples(page)
+            open_extra(page,"strategy")
             budget_test(page)
-            page.locator('nav details summary').click()
-            page.locator('[data-demo="profile-a"]').click()
+            open_extra(page,"profile-a")
             recovery = page.locator('#profile-a [data-recovery-choice]')
             recovery.focus()
             page.keyboard.press("End")

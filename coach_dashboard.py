@@ -411,8 +411,11 @@ def dashboard_page(offline=False):
 <div class="kona-bar">
 <div class="kona-mark"><img src="data:image/png;base64,{logo}" width="144" height="48" alt="Kona Endurance"></div>
 <nav aria-label="Primary view"><button type="button" data-demo="planner" aria-pressed="true">Season plan</button>
-<button type="button" data-demo="strategy" aria-pressed="false" title="Compare training strategies">Bike example</button>
 <details><summary>More demos</summary><div class="lab-views">
+<button type="button" data-demo="trail" aria-pressed="false">Trail season</button>
+<button type="button" data-demo="forecast-card" aria-pressed="false">Race evidence</button>
+<button type="button" data-demo="race-section" aria-pressed="false">Illustrative race times</button>
+<button type="button" data-demo="strategy" aria-pressed="false" title="Compare training strategies">Bike example</button>
 <button type="button" data-demo="unified" aria-pressed="false">Athlete dashboard · conditional splits</button>
 {buttons}</div></details></nav></div>
 <section class="controls" aria-label="File import" {"hidden" if offline else ""}>{controls}<p id="status" role="status"></p></section>
@@ -421,7 +424,7 @@ def dashboard_page(offline=False):
 <script>
 {season_script}
 {BUDGET_SCRIPT}
-const keys = ["planner","unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
+const keys = ["planner","trail","forecast-card","race-section","unified","strategy","seasons","goal","scenarios","profile-a","profile-b","signal","mixed","thin","imported"];
 function refreshLab(node) {{
   const lab = node.closest("[data-athlete-lab]");
   if (!lab) return;
@@ -469,7 +472,12 @@ const status = document.getElementById("status");
 document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => {{
   status.textContent = ""; show(b.dataset.demo);
   const menu = b.closest("details");
-  if (menu) {{ menu.open = false; menu.querySelector("summary").focus(); }}
+  if (menu) {{
+    menu.open = false;
+    const title = document.getElementById(b.dataset.demo).querySelector("h1,h2");
+    if (title) {{ title.tabIndex = -1; title.focus(); }}
+    else menu.querySelector("summary").focus();
+  }}
 }});
 const load = document.getElementById("load");
 if (load) load.onclick = async () => {{

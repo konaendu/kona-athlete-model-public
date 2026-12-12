@@ -5,10 +5,12 @@
 Run `python3 coach_dashboard.py --demo-html Kona-Season-Lab.html` and open the
 file in a browser. The offline demo opens on Maya’s 52-week 70.3 plan.
 Compare the original week to a proposed adjustment, switch to Athlete,
-then explore what a longer Saturday would allow. The **Bike example**
-uses a separate rider. **More demos** contains the earlier research views.
-Open **Friday review** for a day-by-day comparison and **Race times** for
-three fictional examples. Under **Race evidence**, change a 9:00 goal after
+then explore what a longer Saturday would allow. Switching paths keeps the
+week selected. Use **Jump to first changed week · W29** to compare the first
+longer ride. **Return to check-in** resets the path and week.
+Open **Friday review** for a day-by-day comparison. **More demos** contains
+the separate bike rider, trail example, illustrative race times and earlier
+research views. Under **Race evidence**, change a 9:00 goal after
 a 14:00 finish. Only the historical gap changes. Real forecasts are withheld.
 [Walkthrough](docs/season-walkthrough.md) · [Forecast release requirements](docs/race-evidence.md).
 

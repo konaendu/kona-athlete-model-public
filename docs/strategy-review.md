@@ -1,7 +1,7 @@
 # Compare training strategies from an athlete's history
 
 Run `python3 coach_dashboard.py` and open the localhost address. Choose
-**Bike example**. For a portable fictional example only, run
+**More demos → Bike example**. For a portable fictional example only, run
 `python3 coach_dashboard.py --demo-html kona-strategy-demo.html`.
 The original unified lab and other demos are unchanged in purpose.
 
@@ -63,7 +63,7 @@ held-out data after any tuning. Keep real files and reports out of the repo.
 
 ## Fictional bike budget check
 
-Use **Bike example** or export the focused example with
+Use **More demos → Bike example** or export the focused example with
 `python3 coach_dashboard.py --strategy-html bike-budget.html`. The rider
 is independent of every dashboard selection and local file. Each menu
 combination is precomputed by the original Python decision rule. Changing

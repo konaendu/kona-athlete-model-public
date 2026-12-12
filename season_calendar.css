@@ -1,44 +1,36 @@
 /* Season-first layout. The older research views keep their own component styles. */
 body{background:#f4f5ef;color:#132f35}
 main{max-width:1180px;padding:18px 24px 52px}
-.kona-bar,.season-top,#planner .line,.role-choice,.week-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.kona-bar,.season-top,#planner .line{justify-content:space-between}
+.kona-bar,.season-top,:is(#planner,.study) .line,.role-choice,.week-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kona-bar,.season-top,:is(#planner,.study) .line{justify-content:space-between}
 .kona-bar{padding:0 0 14px;border-bottom:1px solid #ccd7cf}
 .kona-mark{display:inline-flex;align-items:center;gap:9px;letter-spacing:.08em;font-size:.92rem;font-weight:820}
 .kona-bar nav,.lab-views{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.kona-bar button,.kona-bar summary,#planner button,#planner select{color:#163f42;background:white;
+.kona-bar button,.kona-bar summary,:is(#planner,.study) button,:is(#planner,.study) select{color:#163f42;background:white;
   cursor:pointer;border:1px solid #bbcfc9;border-radius:9px;font:650 .91rem/1.25 system-ui,sans-serif;
   padding:10px 13px;min-height:44px;max-width:100%}
-.kona-bar button[aria-pressed=true],#planner button[aria-pressed=true]{background:#113c40;border-color:#113c40;color:white}
+.kona-bar button[aria-pressed=true],:is(#planner,.study) button[aria-pressed=true]{background:#113c40;border-color:#113c40;color:white}
 .kona-bar summary{padding-top:12px}.lab-views{margin:10px 0}
-.kona-bar button:hover,#planner button:hover{box-shadow:inset 0 0 0 2px #388173}
-.kona-bar :focus-visible,#planner :focus-visible{outline:3px solid #ad460e;outline-offset:3px}
-#planner{--ink:#143b3c;--muted:#496363;--line:#d8e1db;--mint:#9ae2c3;
+.kona-bar button:hover,:is(#planner,.study) button:hover{box-shadow:inset 0 0 0 2px #388173}
+.kona-bar :focus-visible,:is(#planner,.study) :focus-visible{outline:3px solid #09544d;outline-offset:3px}
+:is(#planner,.study){--ink:#143b3c;--muted:#496363;--line:#d8e1db;--mint:#9ae2c3;
   color:var(--ink);font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#planner *{min-width:0}
-#planner[data-role=athlete] .coach-only{display:none!important}
-#planner :is(h1,h2,h3,p,dl,dd){margin:0}
-#planner h1{font-size:clamp(2rem,4vw,3.15rem);line-height:1.08;letter-spacing:-.052em}
-#planner h2{font-size:clamp(1.32rem,2.5vw,1.7rem);letter-spacing:-.035em;line-height:1.16}
-#planner h3{font-size:1.08rem;line-height:1.3}
-#planner .season-tag{font-weight:760;font-size:.76rem;text-transform:uppercase;letter-spacing:.095em;color:#2c6b5f;margin-bottom:6px}
-#planner .subtle,#planner .chart-key,#planner .block-info span{color:var(--muted);font-size:.92rem}
+:is(#planner,.study) *{min-width:0}
+:is(#planner,.study)[data-role=athlete] .coach-only{display:none!important}
+:is(#planner,.study) :is(h1,h2,h3,p,dl,dd){margin:0}
+:is(#planner,.study) h1{font-size:clamp(2rem,4vw,3.15rem);line-height:1.08;letter-spacing:-.052em}
+:is(#planner,.study) h2{font-size:clamp(1.32rem,2.5vw,1.7rem);letter-spacing:-.035em;line-height:1.16}
+:is(#planner,.study) h3{font-size:1.08rem;line-height:1.3}
+:is(#planner,.study) .season-tag{font-weight:760;font-size:.76rem;text-transform:uppercase;letter-spacing:.095em;color:#2c6b5f;margin-bottom:6px}
+:is(#planner,.study) .subtle,:is(#planner,.study) .chart-key,:is(#planner,.study) .block-info span{color:var(--muted);font-size:.92rem}
 .season-top{margin:24px 0 18px}.role-choice{gap:4px;border-radius:12px;background:#e1e8e2;padding:4px}
-#planner .role-choice button{border:0;background:none;padding-inline:20px;color:var(--muted)}
-#planner .role-choice button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #092b2f20}
-.race-goal,.season-sheet{border-radius:18px;padding:clamp(16px,2.4vw,28px)}
-.race-goal{color:#fff;background:#10373d;display:grid;align-items:center;position:relative;
-  grid-template-columns:1.75fr 1fr;gap:32px;overflow:hidden}
-.race-goal svg{position:absolute;inset:auto 0 0;width:58%;opacity:.17;pointer-events:none}
-.race-goal>div{position:relative}.race-goal .pace{border-left:1px solid #66928e;padding-left:26px}
-#planner .race-goal .season-tag{color:var(--mint)}
-#planner .race-goal h2{font-size:clamp(1.6rem,3.7vw,2.35rem);margin-bottom:6px}
-.race-goal p:not(.season-tag){max-width:64ch;color:#ebf6f1}
-.pace strong{font-size:clamp(1.7rem,3.3vw,2.55rem);line-height:1.2;letter-spacing:-.04em}
+:is(#planner,.study) .role-choice button{border:0;background:none;padding-inline:20px;color:var(--muted)}
+:is(#planner,.study) .role-choice button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #092b2f20}
+.season-sheet{border-radius:16px;padding:clamp(14px,2.4vw,26px)}
 .season-sheet{margin-top:14px;background:white;border:1px solid var(--line)}
 .path-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
-#planner .path-options button{text-align:left;font-size:1rem;line-height:1.4;font-weight:500;position:relative;padding:12px 36px 12px 16px}
-#planner .path-options button[aria-pressed=true]{background:#e5f7ed;color:#104e44;border:1px solid #148069;box-shadow:inset 0 0 0 1px #148069}
+:is(#planner,.study) .path-options button{text-align:left;font-size:1rem;line-height:1.4;font-weight:500;position:relative;padding:12px 36px 12px 16px}
+:is(#planner,.study) .path-options button[aria-pressed=true]{background:#e5f7ed;color:#104e44;border:1px solid #148069;box-shadow:inset 0 0 0 1px #148069}
 .path-options button::before{content:"";position:absolute;top:16px;right:14px;width:14px;height:14px;border-radius:50%;border:1px solid #91a49c}
 .path-options button[aria-pressed=true]::before{background:#0f715f;box-shadow:inset 0 0 0 3px white;border-color:#0f715f}
 .path-options span,.phase-list span{display:block;font-size:.87rem}
@@ -47,20 +39,18 @@ main{max-width:1180px;padding:18px 24px 52px}
   background:repeating-linear-gradient(to top,#e3ebe7 0px,#e3ebe7 1px,transparent 1px,transparent 33.33%)}
 .week-bars i{position:relative;flex:1;background:#bbd7d0;border-radius:3px 3px 0 0}
 .week-bars em{position:absolute;bottom:0;width:100%;background:#157064;border-radius:3px 3px 0 0}
-.week-bars .selected{background:#f7cc99;outline:2px solid #b7500d;outline-offset:1px}
-.week-bars .selected em{background:#ba510a}
-#planner #week-slider{position:absolute;inset:0;margin:0;width:100%;height:100%;appearance:none;cursor:ew-resize;background:transparent}
+.week-bars .selected{background:#82afa8;outline:2px solid #193936;outline-offset:1px}
+.week-bars .selected em{background:#193936}
+:is(#planner,.study) #week-slider{position:absolute;inset:0;margin:0;width:100%;height:100%;appearance:none;cursor:ew-resize;background:transparent}
 #week-slider::-webkit-slider-thumb{appearance:none;width:1.92%;height:100px;background:transparent;border:0}
 #week-slider::-moz-range-thumb{width:1.92%;height:90px;background:transparent;border:0}
 .marker{display:inline-block;width:11px;height:11px;border-radius:2px;margin:0 5px 0 10px}
-.marker.plan{background:#bbd7d0;margin-left:0}.marker.actual{background:#157064}.marker.active{background:#ba510a}
+.marker.plan{background:#bbd7d0;margin-left:0}.marker.actual{background:#157064}.marker.active{background:#193936}
 .phase-list{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:16px 0 12px}
-#planner .phase-list button{padding:8px 4px;line-height:1.45}
+:is(#planner,.study) .phase-list button{padding:8px 4px;line-height:1.45}
 .phase-list span{font-weight:500;font-size:.78rem}
-.week-nav{gap:6px}#planner .week-nav button:disabled{color:#7d9191;cursor:default}
-#planner .week-nav select{padding-right:5px}#planner .week-nav button:is(#earlier,#later){font-size:1.1rem;min-width:44px;padding:6px}
-.week-decision{padding:16px;border-left:4px solid #ad510e;background:#fff3e2;border-radius:9px;margin:16px 0;color:#622f0a}
-.week-decision p{padding-top:4px}
+.week-nav{gap:6px}:is(#planner,.study) .week-nav button:disabled{color:#7d9191;cursor:default}
+:is(#planner,.study) .week-nav select{padding-right:5px}:is(#planner,.study) .week-nav button:is(#earlier,#later){font-size:1.1rem;min-width:44px;padding:6px}
 .weekly-data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:10px;margin:14px 0 18px}
 .weekly-data div{font-size:.86rem;color:var(--muted)}.weekly-data b{display:block;font-size:1.24rem;color:var(--ink)}
 .week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
@@ -68,13 +58,13 @@ main{max-width:1180px;padding:18px 24px 52px}
 .day-box>b{display:block;margin-bottom:8px}.day-box.asof{border-color:#38786a}
 .sport{border-top:3px solid;border-radius:2px;display:grid;gap:3px;padding:6px 0}
 .sport.swim{border-color:#31789b}.sport.bike{border-color:#1f846f}.sport.run{border-color:#9966a2}
-.sport .log{color:var(--muted)}.sport .revision{font-weight:750;color:#99460d}
+.sport .log{color:var(--muted)}.sport .revision{font-weight:750;color:#10594e}
 #week-notes,#next,#coach-check{padding-top:12px}
 .load-row{margin-top:14px;padding:12px 0;border-block:1px solid var(--line);font-size:.93rem}
-#planner #next{font-weight:680;color:#156452}.evidence-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 32px;padding:18px 0}
+:is(#planner,.study) #next{font-weight:680;color:#156452}.evidence-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 32px;padding:18px 0}
 .evidence-grid dt{font-weight:700;padding-bottom:3px}
-#planner summary{font-weight:700;cursor:pointer;padding:14px 0;color:#155f56;border-top:1px solid var(--line)}
-#planner details p,.commitment p{padding-top:9px}.footnote{padding:18px 0}
+:is(#planner,.study) summary{font-weight:700;cursor:pointer;padding:14px 0;color:#155f56;border-top:1px solid var(--line)}
+:is(#planner,.study) details p,.commitment p{padding-top:9px}.footnote{padding:18px 0}
 .sr-only{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px}
 @media(max-width:900px){
  .week-grid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
@@ -82,37 +72,29 @@ main{max-width:1180px;padding:18px 24px 52px}
 }
 @media(max-width:900px){
  main{padding:12px 12px 30px}.kona-bar nav{gap:5px}.kona-bar button,.kona-bar summary{padding:10px;font-size:.86rem}
- .race-goal,.evidence-grid,.path-options{grid-template-columns:1fr;gap:12px}
- .race-goal .pace{padding:12px 0 0;border-left:0;border-top:1px solid #66928e}
- .race-goal svg{width:100%}.week-bars{height:72px}.week-grid{grid-template-columns:1fr}
+ .evidence-grid,.path-options{grid-template-columns:1fr;gap:12px}
+ .week-bars{height:72px}.week-grid{grid-template-columns:1fr}
  .day-box{display:grid;grid-template-columns:65px minmax(0,1fr);gap:6px}
  .sport{border-top:0;border-left:3px solid;padding:0 0 0 9px}
  .sport+.sport{margin-top:10px}.weekly-data{grid-template-columns:1fr 1fr}
  .load-row span{flex-basis:45%}
  .season-top{margin:16px 0}.week-nav{width:100%}
- #planner .week-nav select{flex:1 1 110px}
+ :is(#planner,.study) .week-nav select{flex:1 1 110px}
  .week-nav #checkin{flex-grow:1}
 }
 @media(max-width:359px){
- .kona-bar nav{display:grid;grid-template-columns:1fr 1fr;width:100%}
- .kona-bar details{grid-column:1/-1}
- #planner .week-nav select{padding-left:4px}
+ .kona-bar nav{gap:5px;width:100%}
+ :is(#planner,.study) .week-nav select{padding-left:4px}
 }
-.week-decision.neutral{border-color:#237b67;background:#e7f6ef;color:#174840}
 .kona-bar nav{min-width:0}.kona-bar details{max-width:100%}.kona-bar details[open]{width:100%}
 .kona-bar details[open] .lab-views{display:flex}
-#week-shortcut{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 15px;
-  align-items:center;margin:12px 0 0;padding:12px 18px;min-height:48px;color:#153e3a;
-  background:#e1f1e7;border-radius:12px;text-decoration:none;font-size:.95rem}
-#week-shortcut b{text-decoration:underline;text-underline-offset:.22em}
 #week-title{scroll-margin:18px}.chart-key span span{display:inline-block}
 @media(max-width:480px){
- #week-shortcut{padding:12px;line-height:1.35}
  .chart-key span span{margin-right:5px}
  .chart-key .marker{margin-left:0}
 }
-#planner .milestone-jump{margin-top:12px}
-#planner .milestone-jump summary{padding-bottom:0;font-size:.92rem}
+:is(#planner,.study) .milestone-jump{margin-top:12px}
+:is(#planner,.study) .milestone-jump summary{padding-bottom:0;font-size:.92rem}
 #milestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:7px;padding-top:12px}
 #milestones span{display:block;font-size:.8rem;font-weight:500}
 
@@ -124,56 +106,101 @@ body{background:#edf2ee}
 .kona-bar button,.kona-bar summary{background:#172722;border-color:#4e6961;color:white}
 .kona-bar button[aria-pressed=true]{background:#75e3d1;color:#101818}
 .kona-bar :focus-visible{outline-color:#ffb18c}
-#planner{--ink:#172722;--mint:#75e3d1;--line:#cfdcd5}
-.race-goal{background:#172722}
+:is(#planner,.study){--ink:#172722;--mint:#75e3d1;--line:#cfdcd5}
 .review-nav{display:flex;gap:12px;flex-wrap:wrap;padding-top:10px}
 .review-nav a{display:inline-flex;align-items:center;min-height:44px;background:white;border:1px solid #abc7ba;
   border-radius:9px;color:#145349;text-decoration:none;padding:9px 14px;font-weight:675;font-size:.94rem}
-#planner .review-text{margin:12px 0}
-#planner #friday-review,#planner #race-section{container-type:inline-size}
-#planner .race-layout{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:center;margin:18px 0}
+:is(#planner,.study) .review-text{margin:12px 0}
+:is(#planner,.study) #friday-review,#race-section{container-type:inline-size}
+#race-section .race-layout{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:center;margin:18px 0}
 .race-chart{width:100%;max-width:540px}.race-keys div{padding:10px 16px;border-left:4px solid #172722;background:#f2f5f2}
 .race-keys div:nth-child(2){border-color:#19725e;background:#e6f5ed}
-.race-keys div:nth-child(3){border-color:#a94c1f;background:#fff3e6}
+.race-keys div:nth-child(3){border-color:#52677f;background:#edf1f6}
 .race-keys strong{display:block;font-size:1.32rem}
-#planner #race-section h3{margin-top:22px}
-#planner [tabindex="-1"]{scroll-margin:16px}
+#race-section h3{margin-top:22px}
+:is(#planner,.study) [tabindex="-1"]{scroll-margin:16px}
 .source-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin-bottom:14px}
 .source-cards article{border:1px solid var(--line);border-radius:10px;padding:14px}
 .source-cards p{font-size:.93rem;color:var(--muted)}
 .draft-days{list-style:none;padding:0}
 .draft-days li{display:grid;grid-template-columns:135px minmax(170px,1fr) 2fr;gap:8px;align-items:start;border-top:1px solid var(--line);padding:11px 8px}
 .draft-days li.changed{background:#e5f7ed;border-left:4px solid #19725e}
-#planner .draft-days span{font-size:.94rem}
+:is(#planner,.study) .draft-days span{font-size:.94rem}
 @media(max-width:900px){
- #planner .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
+ #race-section .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
  .review-nav{gap:5px}.review-nav a{padding:8px 10px;font-size:.85rem}
  .kona-bar{padding:10px}
 }
 
 @container (max-width:620px){
- #planner .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
+ #race-section .race-layout,.draft-days li{grid-template-columns:1fr;gap:4px}
 }
 
 #forecast-card{container-type:inline-size}
 .forecast-inputs{display:flex;flex-wrap:wrap;gap:10px 16px;margin:16px 0 8px}
 .forecast-inputs label{display:flex;flex-direction:column;gap:5px;max-width:100%;flex:1 1 160px;font-weight:650}
-#planner .forecast-inputs select{width:100%}
-.goal-response{background:#fff2df;border-left:4px solid #ad510e;padding:14px 16px;margin:14px 0;border-radius:9px}
-#planner #goal-gap{margin-top:5px}
+.study .forecast-inputs select{width:100%}
+.goal-response{background:#e2f2ed;border-left:4px solid #346e65;padding:14px 16px;margin:14px 0;border-radius:9px}
+#forecast-card #goal-gap{margin-top:5px}
 #forecast-output caption{text-align:left;color:var(--muted);font-size:.94rem;margin-bottom:8px}
 #forecast-output :is(th,td){vertical-align:top;border-bottom:1px solid var(--line);font-size:.94rem}
 #forecast-output th{color:var(--ink)}
 #forecast-output thead{background:#ebf4ef}
-#forecast-output [data-estimate]{background:#f7faf9}
 #time-sample p{padding:6px 0}
-@container (max-width:620px){
- #forecast-output,#forecast-output tbody,#forecast-output caption{display:block}
- #forecast-output thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- #forecast-output tr{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding:8px 0}
- #forecast-output :is(th,td){border:0;padding:3px}
- #forecast-output th,#forecast-output td:first-of-type{grid-column:1/-1}
- #forecast-output td:first-of-type::before{content:"Provenance · ";font-weight:650}
- #forecast-output td[data-estimate]{min-height:46px;margin-top:6px;text-align:center;border-right:1px solid white}
- #forecast-output td[data-estimate]::before{display:block;content:attr(data-estimate);font-size:.81rem;color:var(--muted)}
+
+/* Planning and forecast examples share type and spacing, but not data or controls. */
+:is(#planner,.study) [hidden], .study[hidden]{display:none!important}
+#planner .season-top{margin:18px 0 14px}
+#planner h1{font-size:clamp(1.75rem,3.3vw,2.45rem);letter-spacing:-.035em}
+#planner .season-top .subtle{padding-top:4px}
+#planner .decision-strip{border-radius:16px;border:1px solid #a4c5bd;display:grid;
+  grid-template-columns:1.08fr 1fr;background:white;overflow-wrap:anywhere}
+.decision-main,.decision-reason{padding:clamp(16px,2.2vw,25px)}
+.decision-main{border-radius:15px 0 0 15px;background:#e4f2ed}
+#planner .pending{border-color:#d6af77}
+.pending .decision-main{background:#fdf1df;border-left:4px solid #b86517}
+#planner .pending .season-tag{color:#874608}
+#planner #week-preview{display:flex;gap:10px 14px;margin:13px 0;flex-wrap:wrap}
+#week-preview span{font-size:.88rem;flex:1 1 57px;font-weight:560}
+#week-preview b{font-size:clamp(1.25rem,2vw,1.58rem);display:block;line-height:1.25;letter-spacing:-.03em}
+#planner .decision-reason p{margin-top:7px}
+#planner #sources{margin-top:10px}
+#planner #sources summary{padding:10px 0 0;font-size:.94rem;min-height:44px}
+#planner #next{padding-top:0}
+.strip-links,.compare-links,.sheet-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.strip-links{margin-top:9px}.compare-links{margin:12px 0}
+#planner :is(.strip-links,.week-nav) a{display:inline-flex;align-items:center;min-height:44px;color:#194440;
+  font-size:.92rem;font-weight:700;text-underline-offset:.2em}
+#planner #week-shortcut{padding:8px 13px;border-radius:8px;background:#153e39;color:white;text-decoration:none}
+#planner .season-goal{margin:12px 2px 0;font-size:.95rem}
+#planner .calendar-context{margin:14px 0 0;background:#ecf5f3;border-radius:9px;padding:10px 14px}
+#planner #first-change{background:#17453d;color:white}
+.sheet-head{justify-content:space-between;margin:18px 0 9px}
+#planner #season-rows button,.trail-weeks li{display:grid;grid-template-columns:1.1fr 1fr 2.3fr;gap:10px;
+  text-align:left;width:100%;font-size:.95rem;line-height:1.35;font-weight:450;margin-top:5px;
+  padding:12px 14px;border:1px solid #d4e0da;border-radius:9px}
+#planner #season-rows button[aria-current=true]{background:#e3f2ec;border-color:#54867b;box-shadow:inset 3px 0 0 #21675d}
+#season-rows small,.trail-weeks span{display:block;margin-top:4px;font-size:.88rem;color:var(--muted)}
+.trail-weeks{padding:0;list-style:none}
+.trail-weeks li:nth-child(even){background:#eef5f1}
+#planner #source-panel>summary{padding:0;border:0;min-height:44px;display:list-item;line-height:2}
+#planner .footnote{font-size:.87rem}
+@media(max-width:900px){
+ #planner .decision-strip{grid-template-columns:1fr}
+ .decision-main{border-radius:15px 15px 0 0}
+ #planner .season-top{margin:13px 0 10px;gap:10px}
+ #planner .season-top .role-choice{padding:2px}
+ #planner #season-rows button,.trail-weeks li{grid-template-columns:1.2fr 1fr;gap:8px;padding:10px}
+ #season-rows span:last-child,.trail-weeks li div:last-child{grid-column:1/-1}
+ #planner #week-preview{gap:8px;margin:10px 0}
+ #planner .season-tag{letter-spacing:.06em}
+ .kona-bar{padding:8px;gap:8px}
+ .kona-mark img{width:106px;height:38px}
+ .kona-bar button,.kona-bar summary{padding:10px 8px}
+ .strip-links{gap:5px 12px}
+}
+@media(max-width:380px){
+ .decision-main,.decision-reason{padding:13px}
+ #week-preview span{font-size:.81rem}
+ #planner :is(.strip-links,.week-nav) a{font-size:.87rem}
 }
