@@ -125,3 +125,48 @@ multi-season adaptation data. [Steady lead-in work of equal kJ alone is not
 enough for a controlled durability comparison](https://pmc.ncbi.nlm.nih.gov/articles/PMC11235642/).
 See the [real-data audit](data-sources.md) for the failed held-out
 Train2Adapt check; don't increase simulated draw counts to imply certainty.
+
+## Two dated checks for the fictional sprint athlete
+
+Run `python3 coach_dashboard.py` and open the printed local URL. The first
+profile, **New to triathlon**, shows the weekly question above the routes.
+Expand **Check sources and setup** to see the pool protocol, cycling setup
+and December 11 review cutoff. The swim goal stays the same on the same
+750 m / 20 km / 5 km course. The last 100 m was six seconds faster but
+the athlete lost the cue. Only two matched sets with form and breathing
+held open a discussion about longer easy repeats. That is this fictional
+coach's rule. No workouts change.
+
+The optional `sprint_demo` in the generated unified JSON is a teaching
+fixture for one profile. It compares two preassigned slots without
+searching for a better pair. Each sport needs distinct activities,
+ordered test dates and evidence available by the end of the review day.
+Missing or mismatched evidence withholds the affected comparison. A
+different goal, profile or course withholds the whole review.
+
+The two cycling inputs are schema 2 Kona Analyzer demos. The check reads
+the entered `p6` field and requires a dated companion record with the
+same meter, protocol and conditions. The Analyzer date alone cannot verify
+when the effort happened. No trace is verified and no embedded report is
+used. The pool log is separate. Neither input updates the entered FTP,
+future assumptions or conditional splits. Existing single-session imports
+still work independently.
+
+To replay the isolated change, generate two fictional files locally and use
+**Review local file** for each. Only the later swim split and its difference
+should change. The first split stays 2:30 and the bike values stay 202 and
+206 W. Do not substitute athlete files.
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+from athlete_lab import make_fictional
+
+case = make_fictional()
+for split in (144, 158):
+    case["athletes"][0]["sprint_demo"]["latest"]["swim"]["last_100_s"] = split
+    Path(f"fictional-sprint-{split}.json").write_text(json.dumps(case))
+PY
+python3 -m unittest discover -s tests -p test_sprint_review.py -v
+```
