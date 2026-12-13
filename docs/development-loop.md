@@ -78,3 +78,25 @@ clear it, then try zero hard days. Each cap should explain the block and
 clearing it should restore the illustration. In the fictional Season 2
 import regression only S2 should be blank. These are browser checks on
 fictional assumptions. The frozen forecast criteria are unchanged.
+
+## December 13 · dated sprint review
+
+Main `0238f96` had 99 passing unit tests and no dated pair on the unified
+screen. The preselected fictional case held the course and swim goal fixed.
+The expected 2:30 to 2:24 last-repeat change and 202 to 206 W entered
+six-minute comparison were reproduced through the coach page. Form or
+breathing still broke down, so the weekly discussion stayed on technique.
+Changing only the later swim time to 2:38 left the earlier cells and all
+fitness and race results identical. A meter change or late upload withheld
+the bike difference. A missing swim or changed pool withheld the swim call.
+
+See the [two-check demo](unified-athlete-lab.md#two-dated-checks-for-the-fictional-sprint-athlete).
+Chromium checks covered desktop, 390 and 320 CSS pixels, keyboard access,
+six fictional file reviews, and the existing limiter, routes and charts.
+The forecast test remains separate. Reproduce it with
+`python3 replay_series.py examples/evidence-fictional.csv examples/evidence-checkpoints.csv`.
+Two of three checkpoints scored, both failed and one abstained. Mean
+absolute errors were 13.2389 W with ordinary evidence, 9.5 W for the last
+benchmark, 16.5 W for the recent mean and 14.0135 W for benchmark trend.
+The next issue is verifying the actual effort date and setup independently
+of a session export. This fixture has companion records only.

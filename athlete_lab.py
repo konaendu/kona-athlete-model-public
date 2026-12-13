@@ -6,6 +6,7 @@ from cycling_decision import number, obj, token
 from goal_limiters import LIMITERS
 from training_choices import fictional_choices, validated, render_review, render_choice, token as coaching_text
 from power_evidence import evaluate_power, fictional_power
+from sprint_review import fictional_review, render_sprint, sprint_review
 
 METRICS = (
     ("ftp_w", "FTP", "W", 50, 800),
@@ -161,6 +162,9 @@ def make_fictional():
         a["scenarios"]=routes
         a["coaching_review"]=review
         a["power_evidence"]=fictional_power(idx)
+        if idx == 0:
+            a["profile_id"] = "demo-sprint"
+            a["sprint_demo"] = fictional_review(a)
         roster.append(a)
     return dict(kind="kona_unified_athletes_v1",athletes=roster)
 
@@ -199,6 +203,7 @@ def prepare(payload):
                              start=start,race0=race0,cda=a["cda"],fraction=a["bike_fraction"],
                              coaching=validated(a.get("coaching_review"),len(scenario)),
                              power=evaluate_power(a.get("power_evidence")),
+                             sprint=sprint_review(a),
                              plans=[plan(x,a,event) for x in scenario]))
     return athletes
 
@@ -335,6 +340,7 @@ from those inputs; the training evidence above does not generate the dashed line
                               for k in a["limiters"])
         sections.append(f"""
 <div data-lab-profile="{i}" {"hidden" if i else ""}>
+{render_sprint(a["sprint"])}
 <section class="panel"><p class="kicker">{esc("Fictional athlete" if fiction else "Coach-entered profile")} · {esc(a["event"])}</p>
 <h2>{esc(a["name"])}</h2><p>{esc(a["note"])}</p>
 <p><strong>Hypotheses:</strong> {esc(intro)}. <strong>Course:</strong>
